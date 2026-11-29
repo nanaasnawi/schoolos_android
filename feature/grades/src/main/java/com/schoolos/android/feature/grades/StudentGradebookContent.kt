@@ -65,11 +65,11 @@ private fun StudentSubjectGradeCard(summary: SubjectGradeSummary, onClick: () ->
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cardBg,
-        border = BorderStroke(0.5.dp, cardBorder)
+        border = BorderStroke(1.dp, cardBorder)
     ) {
         Column(
             modifier = Modifier

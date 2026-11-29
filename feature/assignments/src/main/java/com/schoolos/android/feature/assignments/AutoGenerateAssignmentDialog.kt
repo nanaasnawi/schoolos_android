@@ -80,7 +80,11 @@ fun AutoGenerateAssignmentDialog(
 
     Dialog(
         onDismissRequest = { if (!isGenerating) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = !isGenerating,
+            dismissOnClickOutside = false,
+        )
     ) {
         Surface(
             modifier = Modifier
@@ -238,6 +242,9 @@ fun AutoGenerateAssignmentDialog(
                                         DropdownMenuItem(
                                             text = { Text(sub.name, color = colorScheme.onSurface, fontSize = 13.sp) },
                                             onClick = {
+                                                if (selectedSubject?.id != sub.id) {
+                                                    customTopic = ""
+                                                }
                                                 selectedSubject = sub
                                                 isSubjectDropdownOpen = false
                                             }

@@ -91,5 +91,7 @@ fun TrackerItemDto.toDomain() = StudyTrackerItem(
     badgeVariant = badgeVariant,
     reasonNote = reasonNote,
     actionUrl = actionUrl,
+    thumbnailUrl = thumbnailUrl,
+    teacherName = teacherName,
 )
 

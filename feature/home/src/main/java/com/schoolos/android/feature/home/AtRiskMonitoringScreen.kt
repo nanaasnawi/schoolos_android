@@ -57,7 +57,7 @@ fun AtRiskMonitoringScreen(
 
     if (showHeader) {
         Scaffold(
-            containerColor = if (isDark) Color(0xFF09090B) else Color(0xFFF8FAFC),
+            containerColor = CosmicBlack,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
@@ -315,7 +315,7 @@ private fun AtRiskTopHeader(
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
 ) {
-    val headerBg = if (isDark) Color(0xFF09090B) else Color(0xFFF8FAFC)
+    val headerBg = CosmicBlack
     val textPrimary = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
     val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
 
@@ -400,7 +400,7 @@ private fun EarlyWarningHeroBanner(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cardBg,
         border = BorderStroke(1.dp, if (totalAtRisk > 0) NeonError.copy(alpha = 0.35f) else cardBorder)
     ) {
@@ -804,7 +804,7 @@ private fun AtRiskStudentItemCard(
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cardBg,
         border = BorderStroke(1.dp, cardBorder)
     ) {
@@ -1019,11 +1019,12 @@ private fun AtRiskStudentCardSkeleton(
     val cardBg = if (isDark) Color(0xFF111113) else Color.White
     val cardBorder = if (isDark) Color(0xFF232326) else Color(0xFFE2E8F0)
 
+    ShimmerScope {
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cardBg,
         border = BorderStroke(1.dp, cardBorder)
     ) {
@@ -1104,5 +1105,6 @@ private fun AtRiskStudentCardSkeleton(
                 )
             }
         }
+    }
     }
 }

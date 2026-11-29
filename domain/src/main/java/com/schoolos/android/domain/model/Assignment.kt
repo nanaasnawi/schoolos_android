@@ -19,6 +19,7 @@ data class Assignment(
     val teacherName: String? = null,
     val questions: List<AssignmentQuestion> = emptyList(),
     val releaseAt: String? = null,
+    val thumbnailUrl: String? = null,
     val hasGameQuestions: Boolean = false,
     val totalStudents: Int = 0,
     val submittedCount: Int = 0,
@@ -29,6 +30,47 @@ data class Assignment(
     val hasAnyGame: Boolean
         get() = hasGameQuestions || questions.any {
             it.questionType.uppercase() in setOf("MATCHING", "ORDERING", "FILL_BLANK")
+        }
+
+    /**
+     * Whether this assignment accepts file/photo attachments from students.
+     * - Enabled for explicit file-submission / hybrid formats (`HOMEWORK`, `HOMEWORK_PR`, `HYBRID`,
+     *   `FILE_UPLOAD`, `UPLOAD`, `FILE`, `DOCUMENT`, `PROJECT`, `BERKAS`).
+     * - Disabled for online structured/quiz/game formats (`QUIZ`, `STRUCTURED`, `STRUCTURED_QUESTIONS`,
+     *   `MCQ`, `ESSAY`, `TEXT`, `GAME`, `GAME_MIXED`, `INTERACTIVE_GAMES`) and legacy/default types
+     *   (`individual`, `group`, blank) whenever structured [questions] are present.
+     * - Enabled as fallback for legacy/default types without structured [questions].
+     */
+    val allowsFileSubmission: Boolean
+        get() {
+            val normalized = assignmentType.trim().uppercase()
+            return when {
+                normalized in setOf(
+                    "HOMEWORK",
+                    "HOMEWORK_PR",
+                    "HYBRID",
+                    "FILE_UPLOAD",
+                    "UPLOAD",
+                    "FILE",
+                    "DOCUMENT",
+                    "PROJECT",
+                    "BERKAS",
+                    "ASSIGNMENT_HOMEWORK",
+                ) -> true
+                normalized in setOf(
+                    "QUIZ",
+                    "STRUCTURED",
+                    "STRUCTURED_QUESTIONS",
+                    "ASSIGNMENT_STRUCTURED",
+                    "MCQ",
+                    "ESSAY",
+                    "TEXT",
+                    "GAME",
+                    "GAME_MIXED",
+                    "INTERACTIVE_GAMES",
+                ) -> false
+                else -> questions.isEmpty()
+            }
         }
 
     val isScheduled: Boolean

@@ -32,12 +32,17 @@ object CoreModule {
                 db.execSQL("ALTER TABLE submission_queue ADD COLUMN userId TEXT NOT NULL DEFAULT ''")
             }
         }
+        val migration13To14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE assignments ADD COLUMN thumbnailUrl TEXT")
+            }
+        }
         return Room.databaseBuilder(
             context,
             AppDatabase::class.java,
             "schoolos.db",
         )
-            .addMigrations(migration12To13)
+            .addMigrations(migration12To13, migration13To14)
             .fallbackToDestructiveMigration()
             .build()
     }

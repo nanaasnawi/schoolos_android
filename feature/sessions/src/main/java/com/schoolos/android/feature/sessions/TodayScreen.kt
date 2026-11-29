@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -52,9 +53,12 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.schoolos.android.core.designsystem.CosmicBlack
 import com.schoolos.android.core.designsystem.ErrorState
+import com.schoolos.android.core.designsystem.ExecutiveHeroSurface
+import com.schoolos.android.core.designsystem.GlassBorder
 import com.schoolos.android.core.designsystem.LocalIsDarkTheme
 import com.schoolos.android.core.designsystem.PullRefreshContainer
 import com.schoolos.android.core.designsystem.ShimmerBox
+import com.schoolos.android.core.designsystem.ShimmerScope
 import com.schoolos.android.core.designsystem.StudentNeon
 import com.schoolos.android.core.designsystem.TeacherNeon
 import com.schoolos.android.core.auth.isPrincipalRole
@@ -265,84 +269,88 @@ private fun ScreenTopNavigation(
     val textPrimary = if (isDark) Color(0xFFF4F4F5) else Color(0xFF0F172A)
     val textSecondary = if (isDark) Color(0xFFA1A1AA) else Color(0xFF64748B)
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            if (onBack != null) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier.size(36.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(id = CoreR.drawable.ic_modern_chevron_right),
-                        contentDescription = "Kembali",
-                        tint = textPrimary,
-                        modifier = Modifier
-                            .size(18.dp)
-                            .padding(end = 2.dp)
-                    )
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (onBack != null) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(id = CoreR.drawable.ic_modern_chevron_right),
+                            contentDescription = "Kembali",
+                            tint = textPrimary,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .padding(end = 2.dp)
+                        )
+                    }
                 }
-            }
 
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(
-                    text = title,
-                    fontSize = 15.sp,
-                    lineHeight = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (!subtitle.isNullOrBlank()) {
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(
-                        text = subtitle,
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = textSecondary,
+                        text = title,
+                        fontSize = 16.sp,
+                        lineHeight = 20.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = textPrimary,
+                        letterSpacing = (-0.2).sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(
+                            text = subtitle,
+                            fontSize = 11.5.sp,
+                            lineHeight = 14.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
-        }
 
-        if (!isViewingToday) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(accentColor.copy(alpha = if (isDark) 0.15f else 0.10f))
-                    .border(1.dp, accentColor.copy(alpha = if (isDark) 0.35f else 0.30f), RoundedCornerShape(10.dp))
-                    .clickable(onClick = onJumpToToday)
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        painter = painterResource(id = CoreR.drawable.ic_modern_calendar),
-                        contentDescription = null,
-                        tint = accentColor,
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Spacer(Modifier.width(5.dp))
-                    Text(
-                        text = "Hari Ini",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = accentColor,
-                    )
+            if (!isViewingToday) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(accentColor.copy(alpha = if (isDark) 0.16f else 0.10f))
+                        .border(1.dp, accentColor.copy(alpha = if (isDark) 0.35f else 0.28f), RoundedCornerShape(12.dp))
+                        .clickable(onClick = onJumpToToday)
+                        .padding(horizontal = 11.dp, vertical = 6.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            painter = painterResource(id = CoreR.drawable.ic_modern_calendar),
+                            contentDescription = null,
+                            tint = accentColor,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "Hari Ini",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = accentColor,
+                        )
+                    }
                 }
             }
         }
+        HorizontalDivider(color = GlassBorder, thickness = 0.5.dp)
     }
 }
 
@@ -361,14 +369,12 @@ private fun AgendaHeroBanner(
     hasLiveSession: Boolean,
 ) {
     val isDark = LocalIsDarkTheme.current
-    val cardBg = if (isDark) Color(0xFF111113) else Color.White
-    val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
-    val textPrimary = if (isDark) Color(0xFFF4F4F5) else Color(0xFF0F172A)
-    val textSecondary = if (isDark) Color(0xFFA1A1AA) else Color(0xFF64748B)
-    val innerCardBg = if (isDark) Color(0xFF161618) else Color(0xFFF8FAFC)
-    val innerCardBorder = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
+    val textPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+    val innerCardBg = if (isDark) Color(0xFF16171C) else Color.White
+    val innerCardBorder = if (isDark) Color(0xFF262830) else Color(0xFFE2E8F0)
     val successColor = if (isDark) Color(0xFF10B981) else Color(0xFF16A34A)
-    val studentNameColor = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+    val heroAccent = accentColor
 
     // Separate day name and date: "Rabu, 4 November 2026" -> day="Rabu", date="4 November 2026"
     val dayPart = fullDateTitle.substringBefore(",").trim()
@@ -381,16 +387,20 @@ private fun AgendaHeroBanner(
         label = "progress"
     )
 
-    Surface(
+    ExecutiveHeroSurface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = cardBg,
-        border = BorderStroke(1.dp, cardBorder),
-        shadowElevation = 0.dp
+        accentColor = heroAccent,
+        lightGradientColors = if (isTeacher) {
+            listOf(Color(0xFFFFFFFF), Color(0xFFF0FDF4), Color(0xFFDCFCE7))
+        } else {
+            listOf(Color(0xFFFFFFFF), Color(0xFFF1F6FF), Color(0xFFE3ECFF))
+        },
+        lightBorderColor = if (isTeacher) Color(0xFFBBF7D0) else Color(0xFFDCE8FF),
+        cornerRadius = 24.dp,
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // ── TOP PILL ROW: [KELAS/ROLE] [LIVE/TOTAL SESI] ──────────────────
             Row(
@@ -401,29 +411,29 @@ private fun AgendaHeroBanner(
                 // Class or Role Tag
                 val classLabel = if (className.isNotBlank()) "KELAS $className".uppercase() else if (isTeacher) "TUTOR / PAMONG" else "WARGA BELAJAR"
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (isDark) Color(0xFF1E293B) else Color(0xFFE0F2FE),
-                    border = BorderStroke(1.dp, if (isDark) Color(0xFF334155) else Color(0xFFBAE6FD))
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isDark) Color(0xFF1B1D24) else Color.White,
+                    border = BorderStroke(0.8.dp, if (isDark) Color(0xFF2A2D37) else heroAccent.copy(alpha = 0.25f))
                 ) {
                     Text(
                         text = classLabel,
-                        color = studentNameColor,
-                        fontSize = 11.sp,
+                        color = heroAccent,
+                        fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                     )
                 }
 
                 // Live status or session count pill
                 if (hasLiveSession) {
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(10.dp),
                         color = if (isDark) successColor.copy(alpha = 0.15f) else Color(0xFFDCFCE7),
-                        border = BorderStroke(1.dp, if (isDark) successColor.copy(alpha = 0.35f) else Color(0xFF86EFAC))
+                        border = BorderStroke(0.8.dp, if (isDark) successColor.copy(alpha = 0.35f) else Color(0xFF86EFAC))
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                         ) {
                             Box(
                                 modifier = Modifier
@@ -442,54 +452,54 @@ private fun AgendaHeroBanner(
                     }
                 } else {
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(10.dp),
                         color = innerCardBg,
-                        border = BorderStroke(1.dp, innerCardBorder)
+                        border = BorderStroke(0.8.dp, innerCardBorder)
                     ) {
                         Text(
                             text = "$totalCount Sesi Terjadwal",
                             color = textSecondary,
-                            fontSize = 11.sp,
+                            fontSize = 10.5.sp,
                             fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                         )
                     }
                 }
             }
 
-            // ── PROMINENT DATE HEADING (COLOR MATCHES STUDENT GREETING) ───────
+            // ── PROMINENT DATE HEADING ─────────────────────────────────────────
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (isDark) Color(0xFF1E293B) else Color(0xFFE0F2FE))
-                        .border(1.dp, if (isDark) Color(0xFF334155) else Color(0xFFBAE6FD), RoundedCornerShape(10.dp)),
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (isDark) Color(0xFF1B1D24) else Color.White)
+                        .border(0.8.dp, if (isDark) Color(0xFF2A2D37) else heroAccent.copy(alpha = 0.22f), RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         painter = painterResource(id = CoreR.drawable.ic_modern_calendar),
                         contentDescription = null,
-                        tint = studentNameColor,
+                        tint = heroAccent,
                         modifier = Modifier.size(19.dp)
                     )
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = buildAnnotatedString {
-                            withStyle(SpanStyle(color = studentNameColor)) {
+                            withStyle(SpanStyle(color = heroAccent)) {
                                 append(dayPart)
                             }
                             append(", ")
                             append(datePart)
                         },
-                        fontSize = 15.sp,
-                        lineHeight = 18.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        lineHeight = 20.sp,
+                        fontWeight = FontWeight.ExtraBold,
                         color = textPrimary,
                         letterSpacing = (-0.2).sp,
                         maxLines = 1,
@@ -497,14 +507,14 @@ private fun AgendaHeroBanner(
                     )
                     Text(
                         text = "Agenda pembelajaran dan sesi kelas terjadwal.",
-                        fontSize = 11.sp,
+                        fontSize = 11.5.sp,
                         color = textSecondary,
-                        lineHeight = 14.sp
+                        lineHeight = 15.sp
                     )
                 }
             }
 
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(2.dp))
 
             // ── MAIN STATS ROW (3 MINI CARDS) ─────────────────────────────────
             Row(
@@ -556,7 +566,7 @@ private fun AgendaHeroBanner(
                     Text(
                         text = if (totalCount > 0) "$completedCount/$totalCount (${(progress * 100).toInt()}%)" else "0 Sesi",
                         fontSize = 11.5.sp,
-                        color = if (progress >= 1f && totalCount > 0) successColor else studentNameColor,
+                        color = if (progress >= 1f && totalCount > 0) successColor else heroAccent,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -573,7 +583,7 @@ private fun AgendaHeroBanner(
                             .fillMaxWidth(animatedProgress)
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(3.dp))
-                            .background(if (progress >= 1f && totalCount > 0) successColor else studentNameColor)
+                            .background(if (progress >= 1f && totalCount > 0) successColor else heroAccent)
                     )
                 }
             }
@@ -632,9 +642,9 @@ private fun WeeklyCalendarStrip(
     onDaySelected: (LocalDate) -> Unit,
 ) {
     val isDark = LocalIsDarkTheme.current
-    val textPrimary = if (isDark) Color(0xFFF4F4F5) else Color(0xFF0F172A)
-    val textSecondary = if (isDark) Color(0xFFA1A1AA) else Color(0xFF64748B)
-    val studentNameColor = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+    val textPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+    val studentNameColor = accentColor
     val successColor = if (isDark) Color(0xFF10B981) else Color(0xFF16A34A)
     val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
 
@@ -656,12 +666,12 @@ private fun WeeklyCalendarStrip(
                 shape = RoundedCornerShape(14.dp),
                 color = when {
                     isSelected -> studentNameColor
-                    isToday -> if (isDark) Color(0xFF1E293B) else Color(0xFFE0F2FE)
-                    else -> if (isDark) Color(0xFF161618) else Color.White
+                    isToday -> studentNameColor.copy(alpha = if (isDark) 0.14f else 0.08f)
+                    else -> if (isDark) Color(0xFF111113) else Color.White
                 },
                 border = when {
                     isSelected -> null
-                    isToday -> BorderStroke(1.dp, if (isDark) studentNameColor.copy(alpha = 0.5f) else Color(0xFFBAE6FD))
+                    isToday -> BorderStroke(1.dp, studentNameColor.copy(alpha = if (isDark) 0.45f else 0.35f))
                     else -> BorderStroke(1.dp, cardBorder)
                 },
                 shadowElevation = 0.dp
@@ -727,7 +737,7 @@ private fun ScheduleFilterChips(
     accentColor: Color,
 ) {
     val isDark = LocalIsDarkTheme.current
-    val studentNameColor = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+    val studentNameColor = StudentNeon
     val successColor = if (isDark) Color(0xFF10B981) else Color(0xFF16A34A)
     val textSecondary = if (isDark) Color(0xFFA1A1AA) else Color(0xFF64748B)
     val textTertiary = if (isDark) Color(0xFF71717A) else Color(0xFF94A3B8)
@@ -750,23 +760,23 @@ private fun ScheduleFilterChips(
             val tabAccent = tab.dotColor ?: accentColor
 
             val chipBg = when {
-                isSelected -> tabAccent.copy(alpha = if (isDark) 0.16f else 0.10f)
+                isSelected -> tabAccent
                 else -> if (isDark) Color(0xFF141417) else Color.White
             }
             val chipBorder = when {
-                isSelected -> tabAccent.copy(alpha = if (isDark) 0.55f else 0.45f)
+                isSelected -> tabAccent
                 else -> if (isDark) Color(0xFF232326) else Color(0xFFE2E8F0)
             }
             val chipTextColor = when {
-                isSelected -> tabAccent
+                isSelected -> Color.White
                 else -> textSecondary
             }
             val badgeBg = when {
-                isSelected -> tabAccent.copy(alpha = if (isDark) 0.24f else 0.16f)
+                isSelected -> Color.White.copy(alpha = 0.22f)
                 else -> if (isDark) Color(0xFF1F1F23) else Color(0xFFF1F5F9)
             }
             val badgeTextColor = when {
-                isSelected -> tabAccent
+                isSelected -> Color.White
                 else -> textSecondary
             }
 
@@ -787,7 +797,7 @@ private fun ScheduleFilterChips(
                             modifier = Modifier
                                 .size(6.dp)
                                 .clip(CircleShape)
-                                .background(tab.dotColor)
+                                .background(if (isSelected) Color.White else tab.dotColor)
                         )
                         Spacer(Modifier.width(6.dp))
                     }
@@ -823,6 +833,7 @@ private fun ScheduleFilterChips(
 
 @Composable
 private fun TodayScreenShimmer() {
+    ShimmerScope {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -941,6 +952,7 @@ private fun TodayScreenShimmer() {
                 }
             }
         }
+    }
     }
 }
 

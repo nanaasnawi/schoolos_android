@@ -58,7 +58,7 @@ fun StudentSessionDetailContent(
     val textPrimary = if (isDark) Color(0xFFF4F4F5) else Color(0xFF0F172A)
     val textSecondary = if (isDark) Color(0xFFA1A1AA) else Color(0xFF64748B)
     val textTertiary = if (isDark) Color(0xFF71717A) else Color(0xFF94A3B8)
-    val studentAccent = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+    val studentAccent = StudentNeon
     val successColor = if (isDark) Color(0xFF10B981) else Color(0xFF16A34A)
     val warningColor = if (isDark) Color(0xFFF59E0B) else Color(0xFFD97706)
 

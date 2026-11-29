@@ -1,5 +1,6 @@
 package com.schoolos.android.feature.achievements
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -30,23 +32,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.schoolos.android.core.designsystem.CosmicBlack
-import com.schoolos.android.core.designsystem.CosmicNavy
-import com.schoolos.android.core.designsystem.CosmicSurface2
 import com.schoolos.android.core.designsystem.EmptyState
+import com.schoolos.android.core.designsystem.ExecutiveHeroSurface
 import com.schoolos.android.core.designsystem.ExecutiveTopBar
-import com.schoolos.android.core.designsystem.GlassBorder
-import com.schoolos.android.core.designsystem.GlassBorder2
 import com.schoolos.android.core.designsystem.LoadingState
+import com.schoolos.android.core.designsystem.LocalIsDarkTheme
 import com.schoolos.android.core.designsystem.NeonWarning
 import com.schoolos.android.core.designsystem.PullRefreshContainer
-import com.schoolos.android.core.designsystem.TextPrimary
-import com.schoolos.android.core.designsystem.TextSecondary
-import com.schoolos.android.core.designsystem.TextTertiary
 import com.schoolos.android.domain.model.Achievement
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -97,11 +95,12 @@ fun AchievementScreen(
                     }
                     
                     item {
+                        val headerTextColor = if (LocalIsDarkTheme.current) Color(0xFFF8FAFC) else Color(0xFF0F172A)
                         Text(
-                            if (isParent) "Koleksi Lencana $displayName" else "Koleksi Lencana Saya", 
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = TextPrimary,
+                            if (isParent) "Koleksi Lencana $displayName" else "Koleksi Lencana Saya",
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = headerTextColor,
                             modifier = Modifier.padding(start = 2.dp, top = 4.dp)
                         )
                     }
@@ -117,89 +116,88 @@ fun AchievementScreen(
 
 @Composable
 private fun CompactAchievementHero(earned: Int, total: Int, isParent: Boolean = false, childName: String = "") {
+    val isDark = LocalIsDarkTheme.current
+    val textPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
     val progress = if (total > 0) earned.toFloat() / total.toFloat() else 0f
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(CosmicNavy)
-            .border(0.5.dp, GlassBorder, RoundedCornerShape(12.dp))
-            .padding(14.dp)
+    ExecutiveHeroSurface(
+        modifier = Modifier.fillMaxWidth(),
+        accentColor = NeonWarning,
+        lightGradientColors = listOf(Color(0xFFFFFFFF), Color(0xFFFFFBEB), Color(0xFFFEF3C7)),
+        lightBorderColor = Color(0xFFFDE68A),
+        cornerRadius = 24.dp,
     ) {
-        Column {
+        Column(modifier = Modifier.padding(18.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(CosmicSurface2)
-                        .border(0.5.dp, GlassBorder, RoundedCornerShape(6.dp))
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isDark) Color(0xFF1B1D24) else Color.White,
+                    border = BorderStroke(0.8.dp, if (isDark) Color(0xFF2A2D37) else Color(0xFFFDE68A)),
                 ) {
                     Text(
                         if (isParent) "PENCAPAIAN ${childName.uppercase()}" else "LENCANA PRESTASI",
-                        color = TextSecondary,
+                        color = NeonWarning,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.6.sp
+                        letterSpacing = 0.6.sp,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                     )
                 }
 
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(NeonWarning.copy(alpha = 0.12f))
-                        .border(0.5.dp, NeonWarning.copy(alpha = 0.25f), RoundedCornerShape(6.dp))
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isDark) Color(0xFF1D1912) else Color.White,
+                    border = BorderStroke(0.8.dp, if (isDark) NeonWarning.copy(alpha = 0.30f) else Color(0xFFFDE68A)),
                 ) {
                     Text(
                         "${(progress * 100).toInt()}% Lengkap",
                         color = NeonWarning,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                     )
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
 
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     "$earned",
-                    color = TextPrimary,
-                    fontSize = 32.sp,
-                    fontWeight = FontWeight.Bold,
+                    color = textPrimary,
+                    fontSize = 34.sp,
+                    fontWeight = FontWeight.Black,
                     letterSpacing = (-1).sp
                 )
                 Text(
                     " / $total Diraih",
-                    color = TextTertiary,
+                    color = textSecondary,
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.Normal,
-                    modifier = Modifier.padding(bottom = 4.dp)
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(bottom = 5.dp)
                 )
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
 
             // Progress bar
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(CosmicSurface2)
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0))
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(progress)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp))
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(3.dp))
                         .background(NeonWarning)
                 )
             }
@@ -209,52 +207,63 @@ private fun CompactAchievementHero(earned: Int, total: Int, isParent: Boolean = 
 
 @Composable
 private fun CompactAchievementCard(achievement: Achievement) {
+    val isDark = LocalIsDarkTheme.current
+    val cardBg = if (isDark) Color(0xFF111113) else Color.White
+    val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
+    val iconBg = if (isDark) Color(0xFF16171C) else Color(0xFFF8FAFC)
+    val textPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
     val isEarned = achievement.earnedAt != null
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(CosmicNavy)
-            .border(
-                0.5.dp,
-                if (isEarned) NeonWarning.copy(alpha = 0.25f) else GlassBorder,
-                RoundedCornerShape(12.dp)
-            )
-            .padding(12.dp),
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = cardBg,
+        border = BorderStroke(
+            1.dp,
+            if (isEarned) NeonWarning.copy(alpha = 0.35f) else cardBorder
+        ),
+        shadowElevation = 0.dp,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(CosmicSurface2)
-                    .border(0.5.dp, if (isEarned) NeonWarning.copy(alpha = 0.25f) else GlassBorder, RoundedCornerShape(8.dp)),
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (isEarned) NeonWarning.copy(alpha = 0.12f) else iconBg)
+                    .border(
+                        1.dp,
+                        if (isEarned) NeonWarning.copy(alpha = 0.30f) else cardBorder,
+                        RoundedCornerShape(12.dp)
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     Icons.Default.EmojiEvents,
                     contentDescription = null,
-                    tint = if (isEarned) NeonWarning else TextTertiary,
+                    tint = if (isEarned) NeonWarning else textSecondary,
                     modifier = Modifier.size(20.dp)
                 )
             }
-            
+
             Spacer(Modifier.width(12.dp))
-            
+
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     achievement.title,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
-                    color = if (isEarned) TextPrimary else TextTertiary,
+                    color = if (isEarned) textPrimary else textSecondary,
                 )
                 if (achievement.description.isNotBlank()) {
                     Spacer(Modifier.height(2.dp))
                     Text(
                         achievement.description,
-                        fontSize = 11.sp,
-                        color = TextTertiary,
+                        fontSize = 11.5.sp,
+                        color = textSecondary,
                         lineHeight = 16.sp
                     )
                 }

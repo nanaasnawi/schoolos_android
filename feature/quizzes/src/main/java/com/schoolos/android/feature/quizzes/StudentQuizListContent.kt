@@ -111,11 +111,13 @@ fun LazyListScope.studentQuizListContent(
 
 @Composable
 private fun QuizSectionHeader(title: String, count: Int, accentColor: Color) {
+    val isDark = LocalIsDarkTheme.current
+    val textPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 6.dp),
+            .padding(horizontal = 2.dp, vertical = 4.dp),
     ) {
         Box(
             modifier = Modifier
@@ -125,26 +127,26 @@ private fun QuizSectionHeader(title: String, count: Int, accentColor: Color) {
         )
         Spacer(Modifier.width(8.dp))
         Text(
-            text = title.uppercase(),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            color = TextSecondary,
-            letterSpacing = 0.6.sp,
-            modifier = Modifier.weight(1f, fill = false),
+            text = title,
+            fontSize = 15.5.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = textPrimary,
+            letterSpacing = (-0.2).sp,
+            modifier = Modifier.weight(1f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.width(8.dp))
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(6.dp))
-                .background(accentColor.copy(alpha = 0.14f))
-                .padding(horizontal = 7.dp, vertical = 2.dp),
+                .clip(RoundedCornerShape(8.dp))
+                .background(accentColor.copy(alpha = if (isDark) 0.16f else 0.10f))
+                .padding(horizontal = 8.dp, vertical = 3.dp),
         ) {
             Text(
-                "$count",
+                "$count Ujian",
                 color = accentColor,
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
             )
         }
@@ -167,7 +169,7 @@ private fun StudentQuizCard(
     val textPrimary = if (isDark) Color(0xFFF4F4F5) else Color(0xFF0F172A)
     val textSecondary = if (isDark) Color(0xFFA1A1AA) else Color(0xFF475569)
     val textTertiary = if (isDark) Color(0xFF71717A) else Color(0xFF94A3B8)
-    val studentAccent = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+    val studentAccent = StudentNeon
     val successColor = if (isDark) Color(0xFF34D399) else Color(0xFF16A34A)
     val warningColor = if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
 
@@ -196,13 +198,13 @@ private fun StudentQuizCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cardBg,
         border = BorderStroke(
             width = if (phase == "LIVE" && !isCompletedByStudent) 1.25.dp else 1.dp,
-            color = if (phase == "LIVE" && !isCompletedByStudent) studentAccent.copy(alpha = 0.5f) else cardBorder,
+            color = if (phase == "LIVE" && !isCompletedByStudent) studentAccent.copy(alpha = 0.45f) else cardBorder,
         ),
         shadowElevation = 0.dp,
     ) {
@@ -210,42 +212,44 @@ private fun StudentQuizCard(
             modifier = Modifier.padding(15.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Top Row: Subject + Status
+            // Top Row: Subject + Status (right status pill pinned flush to the right edge)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Surface(
-                    modifier = Modifier.weight(1f, fill = false),
-                    shape = RoundedCornerShape(8.dp),
-                    color = accentColor.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f)),
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterStart,
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = accentColor.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f)),
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(5.dp)
-                                .clip(CircleShape)
-                                .background(accentColor)
-                        )
-                        Text(
-                            text = (quiz.subjectName ?: "Evaluasi CBT").uppercase(),
-                            color = accentColor,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.35.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(5.dp)
+                                    .clip(CircleShape)
+                                    .background(accentColor)
+                            )
+                            Text(
+                                text = (quiz.subjectName ?: "Evaluasi CBT").uppercase(),
+                                color = accentColor,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.35.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
-
-                Spacer(Modifier.weight(1f))
 
                 when {
                     isCompletedByStudent -> {

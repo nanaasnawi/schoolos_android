@@ -517,28 +517,30 @@ private fun ModernStatItem(
 
 @Composable
 private fun QuizResultShimmer() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(CosmicBlack)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .verticalScroll(rememberScrollState(), enabled = false)
-            .padding(horizontal = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Spacer(Modifier.height(40.dp))
-        ShimmerBox(modifier = Modifier.size(80.dp).clip(CircleShape))
-        Spacer(Modifier.height(16.dp))
-        ShimmerBox(modifier = Modifier.width(180.dp).height(24.dp).clip(RoundedCornerShape(8.dp)))
-        Spacer(Modifier.height(8.dp))
-        ShimmerBox(modifier = Modifier.width(220.dp).height(16.dp).clip(RoundedCornerShape(6.dp)))
-        Spacer(Modifier.height(32.dp))
-        ShimmerBox(modifier = Modifier.size(140.dp).clip(CircleShape))
-        Spacer(Modifier.height(24.dp))
-        ShimmerBox(modifier = Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(22.dp)))
-        Spacer(Modifier.height(16.dp))
-        ShimmerBox(modifier = Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(16.dp)))
+    ShimmerScope {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(CosmicBlack)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState(), enabled = false)
+                .padding(horizontal = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.height(40.dp))
+            ShimmerBox(modifier = Modifier.size(80.dp), shape = CircleShape)
+            Spacer(Modifier.height(16.dp))
+            ShimmerBox(modifier = Modifier.width(180.dp).height(24.dp), shape = RoundedCornerShape(8.dp))
+            Spacer(Modifier.height(8.dp))
+            ShimmerBox(modifier = Modifier.width(220.dp).height(16.dp), shape = RoundedCornerShape(6.dp))
+            Spacer(Modifier.height(32.dp))
+            ShimmerBox(modifier = Modifier.size(140.dp), shape = CircleShape)
+            Spacer(Modifier.height(24.dp))
+            ShimmerBox(modifier = Modifier.fillMaxWidth().height(120.dp), shape = RoundedCornerShape(22.dp))
+            Spacer(Modifier.height(16.dp))
+            ShimmerBox(modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp))
+        }
     }
 }
 

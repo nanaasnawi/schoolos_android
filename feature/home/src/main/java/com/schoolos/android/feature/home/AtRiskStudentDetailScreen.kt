@@ -102,7 +102,7 @@ fun AtRiskStudentDetailScreen(
     }
 
     Scaffold(
-        containerColor = if (isDark) Color(0xFF09090B) else Color(0xFFF8FAFC),
+        containerColor = CosmicBlack,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             ExecutiveTopBar(
@@ -924,8 +924,8 @@ private fun AtRiskDetailItemCard(
                     OutlinedButton(
                         onClick = onOpenItem,
                         shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(0.75.dp, Color(0xFF38BDF8).copy(alpha = 0.6f)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF38BDF8)),
+                        border = BorderStroke(0.8.dp, TeacherNeon.copy(alpha = 0.55f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = TeacherNeon),
                         modifier = Modifier.height(36.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
                     ) {
@@ -947,8 +947,8 @@ private fun AtRiskDetailItemCard(
                     enabled = !isSending,
                     shape = RoundedCornerShape(10.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isDark) Color(0xFF1E1B4B) else Color(0xFFEEF2FF),
-                        contentColor = if (isDark) Color(0xFFA5B4FC) else Color(0xFF4F46E5)
+                        containerColor = TeacherNeon.copy(alpha = if (isDark) 0.18f else 0.12f),
+                        contentColor = TeacherNeon
                     ),
                     modifier = Modifier.height(36.dp),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
@@ -957,7 +957,7 @@ private fun AtRiskDetailItemCard(
                         CircularProgressIndicator(
                             modifier = Modifier.size(14.dp),
                             strokeWidth = 2.dp,
-                            color = if (isDark) Color(0xFFA5B4FC) else Color(0xFF4F46E5)
+                            color = TeacherNeon
                         )
                         Spacer(Modifier.width(6.dp))
                         Text("Mengirim...", fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -1110,30 +1110,32 @@ private fun AtRiskDetailHeroSkeleton(isDark: Boolean) {
     val cardBg = if (isDark) Color(0xFF111113) else Color.White
     val cardBorder = if (isDark) Color(0xFF232326) else Color(0xFFE2E8F0)
 
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = cardBg,
-        border = BorderStroke(1.dp, cardBorder),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(13.dp)
+    ShimmerScope {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = cardBg,
+            border = BorderStroke(1.dp, cardBorder),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(13.dp)
             ) {
-                ShimmerBox(modifier = Modifier.size(52.dp), shape = RoundedCornerShape(16.dp))
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ShimmerBox(modifier = Modifier.width(150.dp).height(16.dp), shape = RoundedCornerShape(4.dp))
-                    ShimmerBox(modifier = Modifier.width(100.dp).height(12.dp), shape = RoundedCornerShape(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    ShimmerBox(modifier = Modifier.size(52.dp), shape = RoundedCornerShape(16.dp))
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ShimmerBox(modifier = Modifier.width(150.dp).height(16.dp), shape = RoundedCornerShape(4.dp))
+                        ShimmerBox(modifier = Modifier.width(100.dp).height(12.dp), shape = RoundedCornerShape(4.dp))
+                    }
+                    ShimmerBox(modifier = Modifier.width(70.dp).height(24.dp), shape = RoundedCornerShape(8.dp))
                 }
-                ShimmerBox(modifier = Modifier.width(70.dp).height(24.dp), shape = RoundedCornerShape(8.dp))
+                ShimmerBox(modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(12.dp))
+                ShimmerBox(modifier = Modifier.fillMaxWidth().height(36.dp), shape = RoundedCornerShape(10.dp))
             }
-            ShimmerBox(modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(12.dp))
-            ShimmerBox(modifier = Modifier.fillMaxWidth().height(36.dp), shape = RoundedCornerShape(10.dp))
         }
     }
 }
@@ -1143,22 +1145,24 @@ private fun AtRiskStatStripSkeleton(isDark: Boolean) {
     val cardBg = if (isDark) Color(0xFF111113) else Color.White
     val cardBorder = if (isDark) Color(0xFF232326) else Color(0xFFE2E8F0)
 
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = cardBg,
-        border = BorderStroke(1.dp, cardBorder),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 14.dp, horizontal = 12.dp),
-            horizontalArrangement = Arrangement.SpaceAround
+    ShimmerScope {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = cardBg,
+            border = BorderStroke(1.dp, cardBorder),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            repeat(4) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    ShimmerBox(modifier = Modifier.width(36.dp).height(18.dp), shape = RoundedCornerShape(4.dp))
-                    ShimmerBox(modifier = Modifier.width(48.dp).height(12.dp), shape = RoundedCornerShape(4.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 14.dp, horizontal = 12.dp),
+                horizontalArrangement = Arrangement.SpaceAround
+            ) {
+                repeat(4) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ShimmerBox(modifier = Modifier.width(36.dp).height(18.dp), shape = RoundedCornerShape(4.dp))
+                        ShimmerBox(modifier = Modifier.width(48.dp).height(12.dp), shape = RoundedCornerShape(4.dp))
+                    }
                 }
             }
         }
@@ -1170,29 +1174,31 @@ private fun AtRiskIssueItemSkeleton(isDark: Boolean) {
     val cardBg = if (isDark) Color(0xFF111113) else Color.White
     val cardBorder = if (isDark) Color(0xFF232326) else Color(0xFFE2E8F0)
 
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = cardBg,
-        border = BorderStroke(1.dp, cardBorder),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+    ShimmerScope {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = cardBg,
+            border = BorderStroke(1.dp, cardBorder),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                ShimmerBox(modifier = Modifier.width(130.dp).height(16.dp), shape = RoundedCornerShape(6.dp))
-                ShimmerBox(modifier = Modifier.width(80.dp).height(16.dp), shape = RoundedCornerShape(6.dp))
-            }
-            ShimmerBox(modifier = Modifier.fillMaxWidth(0.9f).height(16.dp), shape = RoundedCornerShape(4.dp))
-            ShimmerBox(modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                ShimmerBox(modifier = Modifier.width(90.dp).height(34.dp), shape = RoundedCornerShape(10.dp))
-                ShimmerBox(modifier = Modifier.width(110.dp).height(34.dp), shape = RoundedCornerShape(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ShimmerBox(modifier = Modifier.width(130.dp).height(16.dp), shape = RoundedCornerShape(6.dp))
+                    ShimmerBox(modifier = Modifier.width(80.dp).height(16.dp), shape = RoundedCornerShape(6.dp))
+                }
+                ShimmerBox(modifier = Modifier.fillMaxWidth(0.9f).height(16.dp), shape = RoundedCornerShape(4.dp))
+                ShimmerBox(modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    ShimmerBox(modifier = Modifier.width(90.dp).height(34.dp), shape = RoundedCornerShape(10.dp))
+                    ShimmerBox(modifier = Modifier.width(110.dp).height(34.dp), shape = RoundedCornerShape(10.dp))
+                }
             }
         }
     }

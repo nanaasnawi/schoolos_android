@@ -127,7 +127,7 @@ fun TeacherReadingAnalyticsContent(
                             text = "Reset Filter",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = NeonBlue,
+                            color = TeacherNeon,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
                                 .clickable {
@@ -188,7 +188,7 @@ private fun ReadingAnalyticsHeroHeader(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 2.dp),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cardBg,
         border = BorderStroke(1.dp, cardBorder)
     ) {
@@ -242,11 +242,13 @@ private fun ReadingAnalyticsHeroHeader(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 if (onExportPdf != null) {
+                    val innerBg = if (isDark) Color(0xFF161618) else Color(0xFFF8FAFC)
+                    val innerBorder = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
                     Surface(
                         onClick = onExportPdf,
                         shape = RoundedCornerShape(8.dp),
-                        color = Color(0xFFDC2626).copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, Color(0xFFDC2626).copy(alpha = 0.35f))
+                        color = innerBg,
+                        border = BorderStroke(1.dp, innerBorder)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -256,14 +258,14 @@ private fun ReadingAnalyticsHeroHeader(
                             Icon(
                                 imageVector = Icons.Default.PictureAsPdf,
                                 contentDescription = "Ekspor PDF",
-                                tint = Color(0xFFDC2626),
+                                tint = emeraldAccent,
                                 modifier = Modifier.size(12.dp)
                             )
                             Text(
                                 text = "PDF",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFFDC2626)
+                                color = emeraldAccent
                             )
                         }
                     }
@@ -740,7 +742,7 @@ private fun StudentReadingProgressCard(
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .clickable(onClick = onClickDetail),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cardBg,
         border = BorderStroke(1.dp, cardBorder)
     ) {
@@ -1002,11 +1004,12 @@ private fun ReadingProgressSkeletonCard(
     val innerCardBg = if (isDark) Color(0xFF1B1B1E) else Color(0xFFF8FAFC)
     val innerCardBorder = if (isDark) Color(0xFF2E2E32) else Color(0xFFE2E8F0)
 
+    ShimmerScope {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cardBg,
         border = BorderStroke(1.dp, cardBorder)
     ) {
@@ -1090,5 +1093,6 @@ private fun ReadingProgressSkeletonCard(
                 )
             }
         }
+    }
     }
 }

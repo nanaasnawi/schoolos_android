@@ -1,4 +1,68 @@
-# 🚀 Catatan Rilis — Akselerasi-Edu Platform (v1.3.1 / Build 31)
+# 🚀 Catatan Rilis — Akselerasi-Edu Platform (v1.3.7 / Build 37)
+
+**Tanggal Rilis:** 29 November 2026  
+**Status Build:** Production Release Verified (`R8 Minified`, `Baseline Profiles`, `Signed`)  
+**Target Distribusi:** Google Play Console (AAB) & Instalasi Langsung (APK)
+
+---
+
+## 📦 Paket Rilis yang Tersedia (Build 37 / v1.3.7)
+* **Android App Bundle (AAB — Google Play):** [`android/app/build/outputs/bundle/release/app-release.aab`](file:///c:/Users/USER/Documents/Akselerasi-Edu/android/app/build/outputs/bundle/release/app-release.aab) *(25.18 MB, Signed with `schoolos-upload.jks`)*  
+  `SHA-256: BC1E301CDB7FDDAE3F8FD69ED47595338A3719A9BF1E1C5F883500BD828F316F`
+* **Android APK Release (Instalasi Langsung):** [`android/app/build/outputs/apk/release/app-release.apk`](file:///c:/Users/USER/Documents/Akselerasi-Edu/android/app/build/outputs/apk/release/app-release.apk) *(28.39 MB, Signed with `schoolos-upload.jks`)*  
+  `SHA-256: 5BC4326E2D6CCB41EDBA1618A434F5CE4DBE39B3A4F072886574E5645FB32461`
+
+---
+
+## 🌟 Sorotan Pembaruan Utama (v1.3.7 / Build 37)
+
+### 1. 🎨 Pembaruan Desain Antarmuka (UI/UX Redesign & Presisi Layout)
+* **Wajah Baru Beranda Seluruh Peran (Siswa, Guru, Kepala Sekolah & Orang Tua):**
+  * **Hero Card Simetris & Presisi:** Penataan ulang kartu sambutan utama (*Executive Hero Surface*) dengan proporsi padding atas-bawah yang seimbang, badge rombel/NISN rapi, serta tombol aksi cepat (`PortalQuickAction`) seragam di seluruh peran.
+  * **Ikon Tema Modern:** Penggantian tombol ganti tema Terang/Gelap memakai vektor baru (`ic_modern_sun` & `ic_modern_moon`) dengan transisi warna kontras tinggi di *Light* maupun *Dark Mode*.
+* **Perbaikan Presisi Portal Ujian & CBT Siswa/Guru:**
+  * Penyelarasan posisi badge status **`TERJADWAL`** agar selalu sejajar rapi di sisi kanan kartu ujian (tidak lagi bergeser mengikuti panjang nama mata pelajaran).
+  * Perbaikan akurasi filter slide horizontal (**Semua / Live / Terjadwal / Draf / Selesai / Bentrok**) pada **Kendali Kuis & Ujian CBT** (tab *Jadwal & Pantau*) agar hitungan pill dan daftar sesi selalu sinkron.
+* **Penyempurnaan Pengumpulan Tugas Siswa:**
+  * Menyembunyikan kotak **Unggah Berkas / Foto** pada tugas non-berkas (Pilihan Ganda, Esai daring, dan Game Interaktif), serta tetap menampilkannya khusus untuk tugas pengumpulan berkas (`HOMEWORK` / PR / `HYBRID`).
+* **Skeleton Loading Shimmer Menyeluruh (Semua Role):**
+  * Perombakan total *shimmer skeleton* (`Shimmer.kt`) pada layar Beranda, Tugas, Kuis CBT, Materi, Jadwal, Nilai/Rapor, Profil, dan Notifikasi sehingga struktur loading menyamai layout kartu asli dan mulus di mode terang maupun gelap.
+* **Filter Mapel Modern & Thumbnail Modul Terpadu:**
+  * Pemilih filter mata pelajaran baru berbasis *Modal Bottom Sheet* dengan tombol *tune* kompak (`SubjectFilterBottomSheet.kt` / `FilterTuneIconButton`) serta komponen `ModuleThumbnailBox` terpadu untuk tampilan materi & buku audio SIBI yang lebih bersih.
+
+---
+
+### 2. 🧠 Perbaikan Bug Major — Generator Soal AI (Kuis CBT & Tugas)
+* **Isolasi Ketat Mata Pelajaran & Penghapusan Hijack EYD V:**
+  * Menghilangkan kontaminasi *guardrail* EYD V / PUEBI pada mata pelajaran non-Bahasa Indonesia (sebelumnya soal PAI/PPKn/Matematika bisa melenceng menanyakan kaidah ejaan/kata sapaan EYD V).
+  * Memperketat grounding materi backend & frontend berdasarkan `subject_id` dan rumpun mapel (`IPAS` vs `IPA` vs `IPS`, `Fisika`/`Kimia`/`Biologi`, `Bahasa Indonesia` vs `Bahasa Inggris` vs `Bahasa Daerah`, `PPKn`, `PAI`, `Sejarah`, `Geografi`, `Ekonomi`, `Sosiologi`, `PJOK`, `Seni Budaya`, `Informatika`) — menghapus bug fallback SQL `OR m.description ILIKE` lintas mapel.
+  * Menambahkan isolasi jenjang dua arah (**Paket A/SD**, **Paket B/SMP**, **Paket C/SMA**) sekaligus isolasi sub-kelas spesifik (mis. **Paket A Kelas 4** tidak lagi menarik modul eksplisit **Kelas 6**).
+  * Mode **100% Bahasa Inggris alami** kini aktif penuh di jalur Variatif AKM maupun CBT Backend untuk mapel Bahasa Inggris.
+* **Perbaikan Jumlah Butir Soal & Hilangnya Soal Isian Singkat (`SHORT_ANSWER`):**
+  * Memperbaiki skema JSON dinamis per batch di backend (sebelumnya contoh JSON selalu menuliskan `MULTIPLE_CHOICE` dan kurung kurawal ganda `{{ }}`, menyebabkan tipe `SHORT_ANSWER` gagal ter-parse dan terhapus).
+  * Memperluas pemulihan kunci jawaban `SHORT_ANSWER` (`accepted_answers` array/string, `answer`, `correct_answer`, `kunci_jawaban`, `jawaban`) dan menaikkan batas `num_questions` backend dari 15 ke 50 butir.
+  * Menambahkan banner peringatan kekurangan kuota & tombol **"Lengkapi Sisa X Soal"** (1 klik) di modal Web tanpa menghapus soal yang sudah jadi.
+* **Akurasi Kunci Jawaban & Kebersihan Redaksi Soal:**
+  * Memperbaiki parser opsi di `generate_assignment`, `variatifQuizAi.ts`, dan Android (`CurriculumGeneratorRepositoryImpl.kt`) agar mendukung `isCorrect` (camelCase), `correct_key`, format objek `options`, deduplikasi opsi, serta memastikan tepat 1 kunci benar pada Pilihan Ganda.
+  * Memperbaiki sanitasi label jenjang bocor (`Paket A kelas IV`, `Guru kelas IV Paket A` → `Guru`, bukan `Guru kelas IV para siswa`), menghapus frasa yatim `"Perhatikan gambar berikut..."` pada soal tanpa gambar, serta memblokir judul *section header* seperti `"A. Pilihan Ganda (Nomor 1–30)"`.
+* **Proteksi Modal & Auto-Simpan Draf (Anti Hilang Saat Klik Luar):**
+  * **Android & Web:** Menutup celah klik tidak sengaja di luar modal/dialog (`dismissOnClickOutside = false` di Android; backdrop click tidak lagi menutup modal di Web) serta reset otomatis topik kustom saat berganti mapel.
+  * **Web Auto-Recovery:** Hasil generate kini otomatis tersimpan di `sessionStorage` dan langsung dipulihkan bila modal ditutup sementara, dilengkapi konfirmasi tutup bila hasil belum diterapkan ke formulir.
+
+---
+
+## 📋 Teks Singkat "Yang Baru" (Siap Tempel ke Google Play Console — ≤ 500 Karakter)
+
+```text
+Pembaruan v1.3.7:
+• Desain baru Beranda seluruh peran dengan Hero Card lebih presisi, ikon tema modern, filter mapel Bottom Sheet, serta skeleton shimmer baru di semua layar.
+• Perbaikan layout badge TERJADWAL pada Portal Ujian & CBT Siswa.
+• Perbaikan besar AI Generator Soal: isolasi ketat per mapel & kelas, jumlah soal & Isian Singkat akurat, kunci jawaban konsisten, redaksi bebas label jenjang, dan dialog aman dari sentuhan luar tak sengaja.
+```
+
+---
+
+# 🗂️ Arsip Rilis Sebelumnya (v1.3.1 / Build 31)
 
 **Tanggal Rilis:** 3 November 2026  
 **Status Build:** Production Release Verified  

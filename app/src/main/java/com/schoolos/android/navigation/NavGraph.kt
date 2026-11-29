@@ -267,6 +267,7 @@ fun NavGraph(
                     onNavigateToMaterialDetail = { materialId -> navController.navigate(Screen.LearningDetail.createRoute(materialId)) },
                     onNavigateToAssignmentCreator = { navController.navigate(Screen.AssignmentCreator.route) },
                     onNavigateToQuizBuilder = { navController.navigate(Screen.QuizBuilder.route) },
+                    onNavigateToMaterialCreator = { navController.navigate(Screen.MaterialCreator.route) },
                     onNavigateToBroadcastCenter = { navController.navigate(Screen.BroadcastCenter.route) },
                     onNavigateToAssignmentsWithSubject = { subject ->
                         if (subject.isNotBlank()) navController.navigate(Screen.AssignmentsBySubject.createRoute(subject))

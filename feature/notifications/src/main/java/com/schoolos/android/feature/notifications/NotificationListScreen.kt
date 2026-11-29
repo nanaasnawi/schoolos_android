@@ -4,6 +4,7 @@ import com.schoolos.android.core.designsystem.LocalIsDarkTheme
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,6 +43,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -68,6 +70,7 @@ import com.schoolos.android.core.designsystem.CosmicSurface2
 import com.schoolos.android.core.designsystem.CustomBackButton
 import com.schoolos.android.core.designsystem.EmptyState
 import com.schoolos.android.core.designsystem.ErrorState
+import com.schoolos.android.core.designsystem.ExecutiveHeroSurface
 import com.schoolos.android.core.designsystem.ExecutiveTopBar
 import com.schoolos.android.core.designsystem.GlassBorder
 import com.schoolos.android.core.designsystem.GlassBorder2
@@ -76,8 +79,10 @@ import com.schoolos.android.core.designsystem.NeonBlue
 import com.schoolos.android.core.designsystem.NeonError
 import com.schoolos.android.core.designsystem.NeonSuccess
 import com.schoolos.android.core.designsystem.NeonWarning
+import com.schoolos.android.core.designsystem.ParentNeon
 import com.schoolos.android.core.designsystem.PullRefreshContainer
 import com.schoolos.android.core.designsystem.StudentNeon
+import com.schoolos.android.core.designsystem.TeacherNeon
 import com.schoolos.android.core.designsystem.TextPrimary
 import com.schoolos.android.core.designsystem.TextSecondary
 import com.schoolos.android.core.designsystem.TextTertiary
@@ -186,10 +191,10 @@ fun NotificationListScreen(
                         // ── 3. CATEGORY FILTER CHIPS ─────────────────────────
                         item {
                             val isDark = LocalIsDarkTheme.current
-                            val accentColor = if (isTeacher) {
-                                if (isDark) Color(0xFF10B981) else Color(0xFF059669)
-                            } else {
-                                if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+                            val accentColor = when {
+                                isTeacher -> TeacherNeon
+                                isParent -> ParentNeon
+                                else -> StudentNeon
                             }
                             val textSecondary = if (isDark) Color(0xFFA1A1AA) else Color(0xFF64748B)
 
@@ -224,10 +229,10 @@ fun NotificationListScreen(
                                         }
                                     }
 
-                                    val chipBg = if (isSelected) accentColor.copy(alpha = if (isDark) 0.16f else 0.10f) else (if (isDark) Color(0xFF141417) else Color.White)
-                                    val chipBorder = if (isSelected) accentColor.copy(alpha = if (isDark) 0.55f else 0.45f) else (if (isDark) Color(0xFF232326) else Color(0xFFE2E8F0))
-                                    val chipTextColor = if (isSelected) accentColor else textSecondary
-                                    val badgeBg = if (isSelected) accentColor.copy(alpha = if (isDark) 0.24f else 0.16f) else (if (isDark) Color(0xFF1F1F23) else Color(0xFFF1F5F9))
+                                    val chipBg = if (isSelected) accentColor else (if (isDark) Color(0xFF141417) else Color.White)
+                                    val chipBorder = if (isSelected) accentColor else (if (isDark) Color(0xFF232326) else Color(0xFFE2E8F0))
+                                    val chipTextColor = if (isSelected) Color.White else textSecondary
+                                    val badgeBg = if (isSelected) Color.White.copy(alpha = 0.22f) else (if (isDark) Color(0xFF1F1F23) else Color(0xFFF1F5F9))
 
                                     Box(
                                         modifier = Modifier
@@ -344,61 +349,91 @@ private fun NotificationHeroCard(
     unreadCount: Int,
     totalCount: Int,
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(CosmicNavy)
-            .border(0.5.dp, GlassBorder, RoundedCornerShape(12.dp))
-            .padding(14.dp)
+    val isDark = LocalIsDarkTheme.current
+    val heroAccent = when {
+        isTeacher -> TeacherNeon
+        isParent -> ParentNeon
+        else -> StudentNeon
+    }
+    val lightGradient = when {
+        isTeacher -> listOf(Color(0xFFFFFFFF), Color(0xFFF0FDF4), Color(0xFFDCFCE7))
+        isParent -> listOf(Color(0xFFFFFFFF), Color(0xFFFFF1F2), Color(0xFFFFE4E6))
+        else -> listOf(Color(0xFFFFFFFF), Color(0xFFF1F6FF), Color(0xFFE3ECFF))
+    }
+    val lightBorder = when {
+        isTeacher -> Color(0xFFBBF7D0)
+        isParent -> Color(0xFFFECDD3)
+        else -> Color(0xFFDCE8FF)
+    }
+
+    ExecutiveHeroSurface(
+        modifier = Modifier.fillMaxWidth(),
+        accentColor = heroAccent,
+        lightGradientColors = lightGradient,
+        lightBorderColor = lightBorder,
+        cornerRadius = 24.dp,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(if (unreadCount > 0) NeonWarning else NeonSuccess)
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isDark) Color(0xFF1B1D24) else Color.White,
+                    border = BorderStroke(
+                        0.8.dp,
+                        if (isDark) Color(0xFF2A2D37) else (if (unreadCount > 0) NeonWarning else NeonSuccess).copy(alpha = 0.25f)
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        if (unreadCount > 0) "$unreadCount BELUM DIBACA" else "SEMUA SUDAH DIBACA",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (unreadCount > 0) NeonWarning else NeonSuccess,
-                        letterSpacing = 0.6.sp
-                    )
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(if (unreadCount > 0) NeonWarning else NeonSuccess)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            if (unreadCount > 0) "$unreadCount BELUM DIBACA" else "SEMUA SUDAH DIBACA",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (unreadCount > 0) NeonWarning else NeonSuccess,
+                            letterSpacing = 0.5.sp
+                        )
+                    }
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     if (isTeacher) "Pantau Seluruh Aktivitas Akademik & Pengumpulan Siswa"
                     else if (isParent) "Pemberitahuan Tugas, Nilai, & Kehadiran $childName"
                     else "Pantau Tugas, Materi, dan Hasil Penilaian Belajarmu",
-                    fontSize = 13.sp,
+                    fontSize = 13.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = TextPrimary,
-                    lineHeight = 18.sp
+                    lineHeight = 19.sp
                 )
             }
             Spacer(Modifier.width(12.dp))
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(CosmicSurface2)
-                    .border(0.5.dp, GlassBorder, RoundedCornerShape(8.dp)),
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (isDark) Color(0xFF1B1D24) else Color.White)
+                    .border(0.8.dp, if (isDark) Color(0xFF2A2D37) else lightBorder, RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     if (unreadCount > 0) Icons.Default.NotificationsActive else Icons.Default.Notifications,
                     contentDescription = null,
-                    tint = if (unreadCount > 0) NeonWarning else TextSecondary,
-                    modifier = Modifier.size(20.dp)
+                    tint = if (unreadCount > 0) NeonWarning else heroAccent,
+                    modifier = Modifier.size(21.dp)
                 )
             }
         }
@@ -407,34 +442,42 @@ private fun NotificationHeroCard(
 
 @Composable
 private fun CosmicNotificationCard(notification: Notification, onClick: () -> Unit) {
+    val isDark = LocalIsDarkTheme.current
+    val cardBg = if (isDark) Color(0xFF111113) else Color.White
+    val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
+    val innerIconBg = if (isDark) Color(0xFF16171C) else Color(0xFFF8FAFC)
+    val innerIconBorder = if (isDark) Color(0xFF262830) else Color(0xFFE2E8F0)
     val icon = iconForType(notification.notificationType)
     val accentColor = colorForType(notification.notificationType)
     val isUnread = !notification.isRead
     val categoryLabel = labelForType(notification.notificationType)
 
-    Box(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(CosmicNavy)
-            .border(
-                0.5.dp,
-                if (isUnread) NeonBlue.copy(alpha = 0.35f) else GlassBorder,
-                RoundedCornerShape(12.dp),
-            )
-            .clickable(onClick = onClick)
-            .padding(12.dp),
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        color = cardBg,
+        border = BorderStroke(
+            1.dp,
+            if (isUnread) StudentNeon.copy(alpha = 0.42f) else cardBorder,
+        ),
+        shadowElevation = 0.dp,
     ) {
-        Row(verticalAlignment = Alignment.Top) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(CosmicSurface2)
-                    .border(0.5.dp, GlassBorder, RoundedCornerShape(8.dp)),
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(innerIconBg)
+                    .border(0.8.dp, innerIconBorder, RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(icon, null, tint = accentColor, modifier = Modifier.size(18.dp))
+                Icon(icon, null, tint = accentColor, modifier = Modifier.size(19.dp))
             }
             Spacer(Modifier.width(12.dp))
 

@@ -37,6 +37,8 @@ data class TrackerItemDto(
     @SerialName("badge_variant") val badgeVariant: String = "neutral",
     @SerialName("reason_note") val reasonNote: String? = null,
     @SerialName("action_url") val actionUrl: String = "",
+    @SerialName("thumbnail_url") val thumbnailUrl: String? = null,
+    @SerialName("teacher_name") val teacherName: String? = null,
 )
 
 @Serializable

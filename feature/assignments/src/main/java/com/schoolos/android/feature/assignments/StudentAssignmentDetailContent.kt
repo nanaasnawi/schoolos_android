@@ -541,6 +541,8 @@ fun StudentAssignmentDetailContent(
             }
             val allAnswered = questions.isEmpty() || answeredCount == totalQuestions
 
+            val allowsFileSubmission = assignment.allowsFileSubmission
+
             if (questions.isNotEmpty()) {
                 QuestionsSubmissionCard(
                     isParent = isParent,
@@ -552,11 +554,12 @@ fun StudentAssignmentDetailContent(
                     content = content,
                     onContentChange = onContentChange,
                     onSubmitClick = onSubmitClick,
-                    attachedFileUrl = attachedFileUrl,
-                    attachedFileName = attachedFileName,
-                    isUploadingFile = isUploadingFile,
-                    onPickAttachment = onPickAttachment,
-                    onClearAttachment = onClearAttachment,
+                    allowsFileSubmission = allowsFileSubmission,
+                    attachedFileUrl = if (allowsFileSubmission) attachedFileUrl else null,
+                    attachedFileName = if (allowsFileSubmission) attachedFileName else null,
+                    isUploadingFile = if (allowsFileSubmission) isUploadingFile else false,
+                    onPickAttachment = if (allowsFileSubmission) onPickAttachment else null,
+                    onClearAttachment = if (allowsFileSubmission) onClearAttachment else null,
                 )
             } else {
                 SubmissionEditor(
@@ -567,12 +570,13 @@ fun StudentAssignmentDetailContent(
                     onContentChange = onContentChange,
                     onSubmitClick = onSubmitClick,
                     hasQuestions = false,
-                    allAnswered = content.isNotBlank() || !attachedFileUrl.isNullOrBlank(),
-                    attachedFileUrl = attachedFileUrl,
-                    attachedFileName = attachedFileName,
-                    isUploadingFile = isUploadingFile,
-                    onPickAttachment = onPickAttachment,
-                    onClearAttachment = onClearAttachment,
+                    allAnswered = content.isNotBlank() || (allowsFileSubmission && !attachedFileUrl.isNullOrBlank()),
+                    allowsFileSubmission = allowsFileSubmission,
+                    attachedFileUrl = if (allowsFileSubmission) attachedFileUrl else null,
+                    attachedFileName = if (allowsFileSubmission) attachedFileName else null,
+                    isUploadingFile = if (allowsFileSubmission) isUploadingFile else false,
+                    onPickAttachment = if (allowsFileSubmission) onPickAttachment else null,
+                    onClearAttachment = if (allowsFileSubmission) onClearAttachment else null,
                 )
             }
         }
@@ -1331,6 +1335,7 @@ private fun SubmissionEditor(
     onSubmitClick: () -> Unit,
     hasQuestions: Boolean = false,
     allAnswered: Boolean = true,
+    allowsFileSubmission: Boolean = true,
     attachedFileUrl: String? = null,
     attachedFileName: String? = null,
     isUploadingFile: Boolean = false,
@@ -1342,7 +1347,7 @@ private fun SubmissionEditor(
     val submitBtnBg = if (isDark) Color(0xFF6366F1) else Color(0xFF4F46E5)
     val disabledBtnBg = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
     val disabledBtnFg = if (isDark) Color(0xFF71717A) else Color(0xFF94A3B8)
-    val hasAttachment = !attachedFileUrl.isNullOrBlank()
+    val hasAttachment = allowsFileSubmission && !attachedFileUrl.isNullOrBlank()
     val canSubmitWork = if (hasQuestions) allAnswered else (content.isNotBlank() || hasAttachment)
 
     Box(
@@ -1364,7 +1369,7 @@ private fun SubmissionEditor(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.CloudUpload,
+                        imageVector = if (allowsFileSubmission) Icons.Default.CloudUpload else Icons.Default.Edit,
                         contentDescription = null,
                         tint = StudentNeon,
                         modifier = Modifier.size(16.dp)
@@ -1373,15 +1378,22 @@ private fun SubmissionEditor(
                 Spacer(Modifier.width(10.dp))
                 Column {
                     Text(
-                        if (isParent) "Pengumpulan Tugas Anak" else "Pengumpulan Berkas & Jawaban",
+                        when {
+                            isParent -> "Pengumpulan Tugas Anak"
+                            allowsFileSubmission -> "Pengumpulan Berkas & Jawaban"
+                            else -> "Pengumpulan Jawaban"
+                        },
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Black,
                         color = TextPrimary
                     )
                     Text(
-                        if (!isActive) "Tugas telah ditutup"
-                        else if (isParent) "Mode pratinjau orang tua"
-                        else "Unggah foto/PDF lembar kerja atau tulis jawaban langsung",
+                        when {
+                            !isActive -> "Tugas telah ditutup"
+                            isParent -> "Mode pratinjau orang tua"
+                            allowsFileSubmission -> "Unggah foto/PDF lembar kerja atau tulis jawaban langsung"
+                            else -> "Tulis uraian jawaban langsung untuk tugas ini"
+                        },
                         fontSize = 10.sp,
                         color = TextTertiary
                     )
@@ -1401,7 +1413,11 @@ private fun SubmissionEditor(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        "Mode Pratinjau Orang Tua (Hanya siswa yang dapat mengunggah berkas & mengumpulkan tugas)",
+                        if (allowsFileSubmission) {
+                            "Mode Pratinjau Orang Tua (Hanya siswa yang dapat mengunggah berkas & mengumpulkan tugas)"
+                        } else {
+                            "Mode Pratinjau Orang Tua (Hanya siswa yang dapat mengumpulkan tugas)"
+                        },
                         fontSize = 11.5.sp,
                         color = TextTertiary,
                         textAlign = TextAlign.Center
@@ -1438,16 +1454,18 @@ private fun SubmissionEditor(
                     }
                 }
             } else {
-                // Prominent file/photo upload section for upload-based & document assignments
-                AssignmentAttachmentBox(
-                    attachedFileUrl = attachedFileUrl,
-                    attachedFileName = attachedFileName,
-                    isUploadingFile = isUploadingFile,
-                    enabled = !isSubmitting,
-                    onPickAttachment = onPickAttachment,
-                    onClearAttachment = onClearAttachment,
-                    optionalLabel = false,
-                )
+                // Prominent file/photo upload section ONLY for upload-based / PR assignments
+                if (allowsFileSubmission) {
+                    AssignmentAttachmentBox(
+                        attachedFileUrl = attachedFileUrl,
+                        attachedFileName = attachedFileName,
+                        isUploadingFile = isUploadingFile,
+                        enabled = !isSubmitting,
+                        onPickAttachment = onPickAttachment,
+                        onClearAttachment = onClearAttachment,
+                        optionalLabel = false,
+                    )
+                }
 
                 // Clickable text note/answer box that opens ModalBottomSheet
                 Box(
@@ -1470,7 +1488,11 @@ private fun SubmissionEditor(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (content.isNotBlank()) content else "Ketuk untuk menulis uraian jawaban / catatan (opsional jika unggah berkas)...",
+                                text = when {
+                                    content.isNotBlank() -> content
+                                    allowsFileSubmission -> "Ketuk untuk menulis uraian jawaban / catatan (opsional jika unggah berkas)..."
+                                    else -> "Ketuk untuk menulis uraian jawaban tugas..."
+                                },
                                 fontSize = 12.sp,
                                 color = if (content.isNotBlank()) TextPrimary else TextTertiary,
                                 maxLines = 4,
@@ -1540,7 +1562,11 @@ private fun SubmissionEditor(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = if (canSubmitWork) "Kirim / Serahkan Tugas" else "Lampirkan Berkas atau Isi Jawaban",
+                            text = when {
+                                canSubmitWork -> "Kirim / Serahkan Tugas"
+                                allowsFileSubmission -> "Lampirkan Berkas atau Isi Jawaban"
+                                else -> "Isi Jawaban Terlebih Dahulu"
+                            },
                             fontWeight = FontWeight.Bold,
                             color = if (canSubmitWork) Color.White else disabledBtnFg,
                             fontSize = 13.5.sp
@@ -1576,13 +1602,17 @@ private fun SubmissionEditor(
                 ) {
                     Column {
                         Text(
-                            text = "Lembar Jawaban & Lampiran",
+                            text = if (allowsFileSubmission) "Lembar Jawaban & Lampiran" else "Lembar Jawaban",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Black,
                             color = TextPrimary
                         )
                         Text(
-                            text = "Tulis uraian atau lampirkan berkas jawaban",
+                            text = if (allowsFileSubmission) {
+                                "Tulis uraian atau lampirkan berkas jawaban"
+                            } else {
+                                "Tulis uraian jawaban Anda di bawah ini"
+                            },
                             fontSize = 11.5.sp,
                             color = TextSecondary
                         )
@@ -1595,15 +1625,17 @@ private fun SubmissionEditor(
                     )
                 }
 
-                AssignmentAttachmentBox(
-                    attachedFileUrl = attachedFileUrl,
-                    attachedFileName = attachedFileName,
-                    isUploadingFile = isUploadingFile,
-                    enabled = !isSubmitting,
-                    onPickAttachment = onPickAttachment,
-                    onClearAttachment = onClearAttachment,
-                    optionalLabel = true,
-                )
+                if (allowsFileSubmission) {
+                    AssignmentAttachmentBox(
+                        attachedFileUrl = attachedFileUrl,
+                        attachedFileName = attachedFileName,
+                        isUploadingFile = isUploadingFile,
+                        enabled = !isSubmitting,
+                        onPickAttachment = onPickAttachment,
+                        onClearAttachment = onClearAttachment,
+                        optionalLabel = true,
+                    )
+                }
 
                 OutlinedTextField(
                     value = content,
@@ -2829,6 +2861,7 @@ private fun QuestionsSubmissionCard(
     content: String,
     onContentChange: (String) -> Unit,
     onSubmitClick: () -> Unit,
+    allowsFileSubmission: Boolean = false,
     attachedFileUrl: String? = null,
     attachedFileName: String? = null,
     isUploadingFile: Boolean = false,
@@ -3093,23 +3126,25 @@ private fun QuestionsSubmissionCard(
                     }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "LAMPIRAN BERKAS TAMBAHAN (OPSIONAL)",
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = textTertiary,
-                        letterSpacing = 0.5.sp
-                    )
-                    AssignmentAttachmentBox(
-                        attachedFileUrl = attachedFileUrl,
-                        attachedFileName = attachedFileName,
-                        isUploadingFile = isUploadingFile,
-                        enabled = !isSubmitting,
-                        onPickAttachment = onPickAttachment,
-                        onClearAttachment = onClearAttachment,
-                        optionalLabel = true,
-                    )
+                if (allowsFileSubmission) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "LAMPIRAN BERKAS TAMBAHAN (OPSIONAL)",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = textTertiary,
+                            letterSpacing = 0.5.sp
+                        )
+                        AssignmentAttachmentBox(
+                            attachedFileUrl = attachedFileUrl,
+                            attachedFileName = attachedFileName,
+                            isUploadingFile = isUploadingFile,
+                            enabled = !isSubmitting,
+                            onPickAttachment = onPickAttachment,
+                            onClearAttachment = onClearAttachment,
+                            optionalLabel = true,
+                        )
+                    }
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

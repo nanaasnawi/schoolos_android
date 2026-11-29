@@ -258,29 +258,9 @@ fun StudentDossierScreen(
     ) { innerPadding ->
         when {
             isLoading && dossier == null -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        CircularProgressIndicator(
-                            color = StudentNeon,
-                            modifier = Modifier.size(40.dp),
-                            strokeWidth = 3.dp
-                        )
-                        Text(
-                            text = "Memuat persyaratan berkas siswa...",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
+                ProfileShimmerSkeleton(
+                    modifier = Modifier.padding(innerPadding)
+                )
             }
 
             errorMessage != null && dossier == null -> {

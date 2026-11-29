@@ -32,7 +32,7 @@ import com.schoolos.android.core.database.entity.SubmissionQueueEntity
         GradeEntity::class,
         SessionAttendanceEntity::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {

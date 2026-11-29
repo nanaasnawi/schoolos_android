@@ -122,7 +122,7 @@ private fun TeacherAgendaEmptyCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 8.dp, bottom = 24.dp),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cardBg,
         border = BorderStroke(1.dp, cardBorder),
         shadowElevation = 0.dp,
@@ -318,7 +318,7 @@ private fun TeacherTimelineItem(
                 .padding(bottom = 12.dp)
                 .clip(RoundedCornerShape(22.dp))
                 .clickable(onClick = onClick),
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(18.dp),
             color = cardBg,
             border = BorderStroke(
                 width = if (isActive) 1.5.dp else 1.dp,

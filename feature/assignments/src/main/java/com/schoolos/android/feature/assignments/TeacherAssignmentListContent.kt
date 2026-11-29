@@ -128,7 +128,7 @@ private fun TeacherAssignmentEmptyState(selectedTab: String) {
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cardBg,
         border = BorderStroke(1.dp, cardBorder),
         shadowElevation = 0.dp
@@ -249,9 +249,9 @@ private fun TeacherAssignmentCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cardBg,
         border = BorderStroke(1.dp, cardBorder),
         shadowElevation = 0.dp
@@ -281,21 +281,14 @@ private fun TeacherAssignmentCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(statusColor.copy(alpha = if (isDark) 0.18f else 0.12f))
-                        .border(1.dp, statusColor.copy(alpha = 0.38f), RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(id = CoreR.drawable.ic_modern_tasks),
-                        contentDescription = null,
-                        tint = statusColor,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+                ModuleThumbnailBox(
+                    thumbnailUrl = assignment.thumbnailUrl,
+                    fallbackIconRes = CoreR.drawable.ic_modern_tasks,
+                    accentColor = statusColor,
+                    width = 112.dp,
+                    height = 76.dp,
+                    cornerRadius = 12.dp,
+                )
 
                 Spacer(Modifier.width(12.dp))
 
@@ -386,9 +379,9 @@ private fun TeacherAssignmentCard(
                             else -> textTertiary
                         }
                         val datePrefix = when {
-                            isScheduled -> "Terjadwal"
+                            isScheduled -> "Tayang"
                             !assignment.dueAt.isNullOrBlank() -> if (isExpired) "Lewat tenggat" else "Tenggat"
-                            else -> "Diterbitkan"
+                            else -> "Rilis"
                         }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,

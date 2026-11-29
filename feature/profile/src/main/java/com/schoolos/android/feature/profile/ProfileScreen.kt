@@ -209,10 +209,8 @@ fun ProfileScreen(
         else -> user?.email?.ifBlank { state.identifier.ifBlank { "Akun Terverifikasi" } } ?: "Akun Terverifikasi"
     }
 
-    val screenBg = if (isDarkTheme) Color(0xFF09090B) else Color(0xFFF8FAFC)
-
     Scaffold(
-        containerColor = screenBg,
+        containerColor = CosmicBlack,
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
         topBar = {
             ExecutiveTopBar(

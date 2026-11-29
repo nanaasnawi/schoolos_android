@@ -19,7 +19,7 @@ class SchoolOsApp : Application(), ImageLoaderFactory {
             dagger.hilt.android.EntryPointAccessors.fromApplication(
                 this,
                 AuthEntryPoint::class.java
-            ).apiClient().httpClient
+            ).apiClient().imageHttpClient
         } catch (_: Throwable) {
             null
         }

@@ -206,10 +206,16 @@ class AssignmentDetailViewModel @Inject constructor(
                 putAll(interactiveAnswers)
             }
 
+            val effectiveFileUrl = if (_state.value.assignment?.allowsFileSubmission == true) {
+                _state.value.attachedFileUrl
+            } else {
+                null
+            }
+
             repository.submitAssignment(
                 assignmentId = assignmentId,
                 content = content.ifBlank { null },
-                fileUrl = _state.value.attachedFileUrl,
+                fileUrl = effectiveFileUrl,
                 answers = answers,
                 textAnswers = mergedTextAnswers,
             )

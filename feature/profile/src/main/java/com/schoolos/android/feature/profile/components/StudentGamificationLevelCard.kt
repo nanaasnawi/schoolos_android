@@ -47,7 +47,7 @@ fun StudentGamificationLevelCard(
     val innerCardBg = if (isDark) Color(0xFF161618) else Color(0xFFF8FAFC)
     val innerCardBorder = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
 
-    val studentPrimary = if (isDark) Color(0xFF818CF8) else Color(0xFF4F46E5)
+    val studentPrimary = StudentNeon
     val successColor = if (isDark) Color(0xFF10B981) else Color(0xFF059669)
     val amberColor = if (isDark) Color(0xFFF59E0B) else Color(0xFFD97706)
 
@@ -70,7 +70,7 @@ fun StudentGamificationLevelCard(
     )
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cardBg,
         border = BorderStroke(1.dp, cardBorder),
         modifier = modifier.fillMaxWidth()
@@ -152,8 +152,8 @@ fun StudentGamificationLevelCard(
                         .background(
                             Brush.linearGradient(
                                 listOf(
-                                    Color(0xFF4F46E5),
-                                    Color(0xFF6366F1)
+                                    Color(0xFF1D4ED8),
+                                    Color(0xFF3B82F6)
                                 )
                             )
                         ),

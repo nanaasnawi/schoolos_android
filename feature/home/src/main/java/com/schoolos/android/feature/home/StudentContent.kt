@@ -1,9 +1,11 @@
 package com.schoolos.android.feature.home
 
 import com.schoolos.android.core.R as CoreR
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,15 +15,26 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.*
+import androidx.compose.material.icons.automirrored.outlined.*
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -79,15 +92,18 @@ fun LazyListScope.studentContent(
     studentNisn: String = "",
     streakDays: Int = 0,
     studentAssignments: List<Assignment> = emptyList(),
+    studentMaterials: List<LearningMaterial> = emptyList(),
     studyTracker: com.schoolos.android.domain.model.StudyTracker? = null,
 ) {
-    // ── 0. KARTU SAPAAN PERSONAL (GREETING HERO CARD) ────────────────────────
+    // ── 0. GREETING HERO BANNER (SOFT BLUE EDITORIAL DESIGN) ─────────────────
     item {
-        StudentGreetingHeroCard(
+        StudentHeroBannerCard(
             studentName = studentName,
             studentClass = studentClass,
             studentNisn = studentNisn,
             streakDays = streakDays,
+            todaySessionsCount = todaySessions.size,
+            onNavigateToSessions = onNavigateToSessions,
         )
     }
 
@@ -201,14 +217,9 @@ fun LazyListScope.studentContent(
         }
     }
 
-    // ── HEADER AKSES UTAMA ────────────────────────────────────────────────────
+    // ── 1. AKSES CEPAT (4-KOLOM HORIZONTAL MINIMALIS) ────────────────────────
     item {
-        HomeAksesUtamaSectionHeader()
-    }
-
-    // ── 1. AKSES UTAMA (2x2 GRID CARD DESIGN MODERN) ──────────────────────────
-    item {
-        HomeAksesUtamaGrid(
+        StudentQuickActionsRow(
             assignmentsCount = assignmentsCount,
             materialsCount = materialsCount,
             gradeAverage = gradeAverage,
@@ -219,53 +230,34 @@ fun LazyListScope.studentContent(
         )
     }
 
-    // ── 2. JADWAL PELAJARAN HARI INI ──────────────────────────────────────────
+    // ── 2. JADWAL HARI INI ────────────────────────────────────────────────────
     item {
-        HomeTodayScheduleCard(
+        StudentTodayScheduleSection(
             todaySessions = todaySessions,
             onNavigateToSessions = onNavigateToSessions,
             onNavigateToSessionDetail = onNavigateToSessionDetail,
         )
     }
 
-    // ── 3. PERFORMA AKADEMIK & NILAI ──────────────────────────────────────────
+    // ── 3. LANJUTKAN MEMBACA ──────────────────────────────────────────────────
     item {
-        HomeAcademicPerformanceCard(
-            gradeAverage = gradeAverage,
-            gradeStatus = gradeStatus,
-            gradeTrendPoints = gradeTrendPoints,
-            topGradeSubjects = topGradeSubjects,
-            onNavigateToGrades = onNavigateToGrades,
-        )
-    }
-
-    // ── 4. BUKU & MODUL SIBI KEMDIKDASMEN / LANJUTKAN MEMBACA ─────────────────
-    item {
-        HomeSibiReadingCard(
+        StudentContinueReadingSection(
             activeReadingHistory = activeReadingHistory,
             recommendedSibiBook = recommendedSibiBook,
+            studentMaterials = studentMaterials,
             onOpenBookReading = onOpenBookReading,
             onStartReadingSibi = onStartReadingSibi,
+            onNavigateToMaterialDetail = onNavigateToMaterialDetail,
             onNavigateToLearning = onNavigateToLearning,
         )
     }
 
-    // ── 5. AKTIVITAS BELAJAR MINGGU INI ───────────────────────────────────────
+    // ── 4. PUSAT BELAJAR & TUGAS + MATERI TERTINGGAL ──────────────────────────
     item {
-        HomeWeeklyActivityCard(
-            weeklyActivity = weeklyActivity,
-            onNavigateToMaterials = onNavigateToLearning,
-            onNavigateToAssignments = onNavigateToAssignments,
-            onNavigateToQuizzes = onNavigateToQuizzes,
-            onNavigateToProgress = onNavigateToProgress,
-        )
-    }
-
-    // ── 6. WIDGET SHORTCUT CAPAIAN & STATUS BELAJAR (Di Bawah Aktivitas Belajar Minggu Ini) ──
-    item {
-        HomeStudentStudyTrackerWidget(
+        StudentStudyCenterSection(
             weeklyActivity = weeklyActivity,
             studentAssignments = studentAssignments,
+            studentMaterials = studentMaterials,
             activeReadingHistory = activeReadingHistory,
             studyTracker = studyTracker,
             onNavigateToMaterials = onNavigateToLearning,
@@ -277,6 +269,2366 @@ fun LazyListScope.studentContent(
             onNavigateToQuizDetail = onNavigateToQuizDetail,
             onOpenBookReading = onOpenBookReading,
         )
+    }
+
+    // ── 5. PERFORMA AKADEMIK ──────────────────────────────────────────────────
+    item {
+        StudentAcademicPerformanceSection(
+            gradeAverage = gradeAverage,
+            gradeStatus = gradeStatus,
+            gradeTrendPoints = gradeTrendPoints,
+            topGradeSubjects = topGradeSubjects,
+            studentProgress = studentProgress,
+            progressPercentage = progressPercentage,
+            onNavigateToGrades = onNavigateToGrades,
+            onNavigateToProgress = onNavigateToProgress,
+        )
+    }
+
+    // ── 6. AKTIVITAS BELAJAR ──────────────────────────────────────────────────
+    item {
+        StudentWeeklyActivitySection(
+            weeklyActivity = weeklyActivity,
+            onNavigateToMaterials = onNavigateToLearning,
+            onNavigateToAssignments = onNavigateToAssignments,
+            onNavigateToQuizzes = onNavigateToQuizzes,
+            onNavigateToProgress = onNavigateToProgress,
+        )
+    }
+}
+
+// ── NEW STUDENT HOME DESIGN SECTIONS ─────────────────────────────────────────
+
+@Composable
+private fun StudentHeroBannerCard(
+    studentName: String,
+    studentClass: String,
+    studentNisn: String,
+    streakDays: Int,
+    todaySessionsCount: Int,
+    onNavigateToSessions: () -> Unit,
+) {
+    val isDark = LocalIsDarkTheme.current
+    val bgBrush = if (isDark) {
+        androidx.compose.ui.graphics.Brush.linearGradient(
+            listOf(Color(0xFF16171C), Color(0xFF111114))
+        )
+    } else {
+        androidx.compose.ui.graphics.Brush.linearGradient(
+            listOf(Color(0xFFFFFFFF), Color(0xFFF1F6FF), Color(0xFFE3ECFF))
+        )
+    }
+    val cardBorder = if (isDark) Color(0xFF24262E) else Color(0xFFDCE8FF)
+    val blueAccent = if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
+    val textPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+    val pillBg = if (isDark) Color(0xFF1B1D24) else Color.White
+
+    val hour = remember {
+        try { LocalTime.now().hour } catch (_: Throwable) { 12 }
+    }
+    val greeting = when (hour) {
+        in 4..10 -> "Selamat pagi"
+        in 11..14 -> "Selamat siang"
+        in 15..18 -> "Selamat sore"
+        else -> "Selamat malam"
+    }
+
+    val rawName = studentName.trim().ifBlank { "Siswa" }
+    val firstToken = rawName.substringBefore(" ")
+    val displayFirstName = firstToken.lowercase().replaceFirstChar { it.uppercase() }
+
+    val isUuidLike = studentClass.contains("-") && studentClass.length >= 32
+    val effectiveClass = if (studentClass.isNotBlank() && !isUuidLike) studentClass.uppercase() else "WARGA BELAJAR"
+    val effectiveNisn = if (studentNisn.isNotBlank()) {
+        if (studentNisn.startsWith("NISN:", ignoreCase = true) || studentNisn.contains(" ") || studentNisn.any { it.isLetter() }) {
+            studentNisn
+        } else {
+            "NISN: $studentNisn"
+        }
+    } else null
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = if (isDark) 0.dp else 12.dp,
+                shape = RoundedCornerShape(24.dp),
+                ambientColor = blueAccent.copy(alpha = 0.08f),
+                spotColor = blueAccent.copy(alpha = 0.14f),
+            )
+            .clip(RoundedCornerShape(24.dp))
+            .background(bgBrush)
+            .border(0.8.dp, cardBorder, RoundedCornerShape(24.dp)),
+    ) {
+        // Subtle ambient corner highlights for executive visual depth
+        Canvas(modifier = Modifier.matchParentSize()) {
+            drawCircle(
+                color = blueAccent.copy(alpha = if (isDark) 0.055f else 0.06f),
+                radius = size.minDimension * 0.48f,
+                center = Offset(size.width * 0.92f, size.height * 0.14f),
+            )
+            drawCircle(
+                color = blueAccent.copy(alpha = if (isDark) 0.025f else 0.04f),
+                radius = size.minDimension * 0.30f,
+                center = Offset(size.width * 0.78f, size.height * 0.04f),
+            )
+        }
+
+        Column(
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = pillBg,
+                    border = if (isDark) BorderStroke(0.6.dp, Color(0xFF2A2D37)) else null,
+                    shadowElevation = if (isDark) 0.dp else 2.dp,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(blueAccent)
+                        )
+                        Text(
+                            text = effectiveClass,
+                            color = blueAccent,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.3.sp,
+                        )
+                    }
+                }
+
+                if (effectiveNisn != null) {
+                    Text(
+                        text = effectiveNisn,
+                        color = textSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    text = "$greeting,",
+                    fontSize = 20.sp,
+                    lineHeight = 25.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = textPrimary,
+                    letterSpacing = (-0.3).sp,
+                )
+                Text(
+                    text = "$displayFirstName.",
+                    fontSize = 25.sp,
+                    lineHeight = 30.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = blueAccent,
+                    letterSpacing = (-0.5).sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    text = "Siap melanjutkan belajar hari ini?\nCek ringkasan tugas dan jadwalmu di bawah.",
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    color = textSecondary,
+                )
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isDark) Color(0xFF1D1912) else Color.White,
+                    border = if (isDark) BorderStroke(0.6.dp, Color(0xFFFBBF24).copy(alpha = 0.24f)) else null,
+                    shadowElevation = if (isDark) 0.dp else 2.dp,
+                ) {
+                    Text(
+                        text = "✦ Streak $streakDays hari",
+                        color = if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                    )
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onNavigateToSessions),
+                    shape = RoundedCornerShape(10.dp),
+                    color = blueAccent.copy(alpha = if (isDark) 0.14f else 0.10f),
+                    border = if (isDark) BorderStroke(0.6.dp, blueAccent.copy(alpha = 0.28f)) else null,
+                    shadowElevation = 0.dp,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = "$todaySessionsCount sesi hari ini",
+                            color = blueAccent,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = blueAccent,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudentQuickActionsRow(
+    assignmentsCount: String,
+    materialsCount: String,
+    gradeAverage: String,
+    onNavigateToAssignments: () -> Unit,
+    onNavigateToQuizzes: () -> Unit,
+    onNavigateToLearning: () -> Unit,
+    onNavigateToGrades: () -> Unit,
+) {
+    val isDark = LocalIsDarkTheme.current
+    val tileBg = if (isDark) Color(0xFF14161D) else Color.White
+    val tileBorder = if (isDark) Color(0xFF232632) else Color(0xFFF1F5F9)
+    val textPrimary = if (isDark) Color(0xFFF4F4F5) else Color(0xFF0F172A)
+    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+
+    val assSub = if (assignmentsCount.isNotBlank() && assignmentsCount != "0") "$assignmentsCount Tugas" else "0 Tugas"
+    val matSub = if (materialsCount.isNotBlank() && materialsCount != "0") "$materialsCount Modul" else "0 Modul"
+    val gradeSub = if (gradeAverage.isNotBlank() && gradeAverage != "-" && gradeAverage != "0.0") "Nilai $gradeAverage" else "Triwulan"
+
+    data class QuickAction(
+        val label: String,
+        val sub: String,
+        val iconRes: Int,
+        val accent: Color,
+        val onClick: () -> Unit,
+    )
+
+    val actions = listOf(
+        QuickAction(
+            label = "Tugas",
+            sub = assSub,
+            iconRes = CoreR.drawable.ic_modern_tasks,
+            accent = if (isDark) Color(0xFF38BDF8) else Color(0xFF2563EB),
+            onClick = onNavigateToAssignments,
+        ),
+        QuickAction(
+            label = "Kuis & Ujian",
+            sub = "CBT Online",
+            iconRes = CoreR.drawable.ic_modern_clock,
+            accent = if (isDark) Color(0xFF34D399) else Color(0xFF059669),
+            onClick = onNavigateToQuizzes,
+        ),
+        QuickAction(
+            label = "Materi",
+            sub = matSub,
+            iconRes = CoreR.drawable.ic_modern_book,
+            accent = if (isDark) Color(0xFFA78BFA) else Color(0xFF7C3AED),
+            onClick = onNavigateToLearning,
+        ),
+        QuickAction(
+            label = "Rapor",
+            sub = gradeSub,
+            iconRes = CoreR.drawable.ic_modern_grades,
+            accent = if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706),
+            onClick = onNavigateToGrades,
+        ),
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        actions.forEach { action ->
+            Column(
+                modifier = Modifier
+                    .width(60.dp)
+                    .clickable(
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null,
+                        onClick = action.onClick,
+                    )
+                    .padding(vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(60.dp)
+                        .shadow(
+                            elevation = if (isDark) 0.dp else 8.dp,
+                            shape = RoundedCornerShape(18.dp),
+                            ambientColor = action.accent.copy(alpha = 0.14f),
+                            spotColor = action.accent.copy(alpha = 0.22f),
+                        )
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(tileBg)
+                        .border(0.8.dp, tileBorder, RoundedCornerShape(18.dp))
+                        .clickable(onClick = action.onClick),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(action.accent.copy(alpha = if (isDark) 0.16f else 0.11f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(id = action.iconRes),
+                            contentDescription = action.label,
+                            tint = action.accent,
+                            modifier = Modifier.size(21.dp),
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.requiredWidth(82.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(1.dp),
+                ) {
+                    Text(
+                        text = action.label,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = textPrimary,
+                        letterSpacing = (-0.25).sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                    Text(
+                        text = action.sub,
+                        fontSize = 10.sp,
+                        color = textSecondary,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudentSectionHeader(
+    title: String,
+    subtitle: String? = null,
+    actionText: String? = "Lihat semua",
+    onActionClick: (() -> Unit)? = null,
+) {
+    val isDark = LocalIsDarkTheme.current
+    val textPrimary = if (isDark) Color(0xFFF4F4F5) else Color(0xFF0F172A)
+    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+    val blueAccent = if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = if (subtitle != null) Alignment.Top else Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = title,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = textPrimary,
+                letterSpacing = (-0.2).sp,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    fontSize = 11.5.sp,
+                    color = textSecondary,
+                    lineHeight = 15.sp,
+                )
+            }
+        }
+
+        if (!actionText.isNullOrBlank() && onActionClick != null) {
+            Text(
+                text = actionText,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = blueAccent,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(onClick = onActionClick)
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun StudentContinueReadingSection(
+    activeReadingHistory: List<BookReadingItem>,
+    recommendedSibiBook: LibraryBook?,
+    studentMaterials: List<LearningMaterial>,
+    onOpenBookReading: (BookReadingItem) -> Unit,
+    onStartReadingSibi: (LibraryBook) -> Unit,
+    onNavigateToMaterialDetail: (String) -> Unit,
+    onNavigateToLearning: () -> Unit,
+) {
+    val isDark = LocalIsDarkTheme.current
+    val cardBg = if (isDark) Color(0xFF111113) else Color.White
+    val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
+    val textPrimary = if (isDark) Color(0xFFF4F4F5) else Color(0xFF0F172A)
+    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+    val blueAccent = if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
+    val trackBg = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
+
+    val currentBook = activeReadingHistory.firstOrNull()
+    val fallbackMat = remember(studentMaterials) {
+        studentMaterials.firstOrNull { !it.isCompleted } ?: studentMaterials.firstOrNull()
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        StudentSectionHeader(
+            title = "Lanjutkan membaca",
+            actionText = "Lihat semua",
+            onActionClick = onNavigateToLearning,
+        )
+
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .clickable {
+                    when {
+                        currentBook != null -> onOpenBookReading(currentBook)
+                        recommendedSibiBook != null -> onStartReadingSibi(recommendedSibiBook)
+                        fallbackMat != null -> onNavigateToMaterialDetail(fallbackMat.id)
+                        else -> onNavigateToLearning()
+                    }
+                },
+            shape = RoundedCornerShape(18.dp),
+            color = cardBg,
+            border = BorderStroke(1.dp, cardBorder),
+            shadowElevation = 0.dp,
+        ) {
+            when {
+                currentBook != null -> {
+                    val pctFloat = currentBook.progressPercentage.coerceIn(0.05f, 1f)
+                    val pctInt = (currentBook.progressPercentage * 100).toInt().coerceIn(0, 100)
+                    val overlineSubj = (currentBook.subjectName ?: "MODUL BACAAN").uppercase()
+                    val formatBadge = if (currentBook.title.contains("audio", ignoreCase = true)) "BUKU AUDIO" else "BUKU DIGITAL"
+                    val normalizedTitle = currentBook.title.trim().lowercase()
+                    val fallbackMatThumb = remember(currentBook.id, currentBook.materialId, currentBook.title, studentMaterials) {
+                        studentMaterials.firstOrNull { mat ->
+                            (mat.id == (currentBook.materialId ?: currentBook.id) ||
+                                mat.id == currentBook.id ||
+                                mat.title.trim().lowercase() == normalizedTitle) &&
+                                !mat.thumbnailUrl.isNullOrBlank()
+                        }?.thumbnailUrl
+                    }
+                    val resolvedBookCover = currentBook.coverUrl?.takeIf { it.isNotBlank() } ?: fallbackMatThumb
+
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ModuleThumbnailBox(
+                            thumbnailUrl = resolvedBookCover,
+                            fallbackIconRes = CoreR.drawable.ic_modern_book,
+                            accentColor = blueAccent,
+                            width = 112.dp,
+                            height = 76.dp,
+                            cornerRadius = 12.dp,
+                        )
+
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = "$overlineSubj • $formatBadge",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = blueAccent,
+                                letterSpacing = 0.3.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = currentBook.title,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = textPrimary,
+                                lineHeight = 19.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = "Halaman ${currentBook.currentPage} dari ${currentBook.totalPages}\nCapaian $pctInt%",
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp,
+                                color = textSecondary,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            LinearProgressIndicator(
+                                progress = { pctFloat },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(5.dp)
+                                    .clip(RoundedCornerShape(3.dp)),
+                                color = blueAccent,
+                                trackColor = trackBg,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = "Lanjut membaca",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = blueAccent,
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = null,
+                                    tint = blueAccent,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+                recommendedSibiBook != null -> {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ModuleThumbnailBox(
+                            thumbnailUrl = recommendedSibiBook.coverUrl,
+                            fallbackIconRes = CoreR.drawable.ic_modern_book,
+                            accentColor = blueAccent,
+                            width = 112.dp,
+                            height = 76.dp,
+                            cornerRadius = 12.dp,
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = "${(recommendedSibiBook.subjectName ?: "KURIKULUM MERDEKA").uppercase()} • REKOMENDASI SIBI",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = blueAccent,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = recommendedSibiBook.title,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = textPrimary,
+                                lineHeight = 19.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = "${recommendedSibiBook.totalPages} Halaman tersedia",
+                                fontSize = 11.5.sp,
+                                color = textSecondary,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = "Mulai membaca",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = blueAccent,
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = null,
+                                    tint = blueAccent,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+                fallbackMat != null -> {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val isVideo = fallbackMat.materialType == MaterialType.VIDEO
+                        ModuleThumbnailBox(
+                            thumbnailUrl = fallbackMat.thumbnailUrl,
+                            fallbackIconRes = if (isVideo) CoreR.drawable.ic_modern_video else CoreR.drawable.ic_modern_book,
+                            accentColor = blueAccent,
+                            width = 112.dp,
+                            height = 76.dp,
+                            cornerRadius = 12.dp,
+                            showVideoPlayOverlay = isVideo,
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = "${fallbackMat.subject.uppercase()} • MODUL TERBARU",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = blueAccent,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = fallbackMat.title,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = textPrimary,
+                                lineHeight = 19.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = fallbackMat.teacherName?.let { "Guru pengampu: $it" } ?: "Modul siap dipelajari",
+                                fontSize = 11.5.sp,
+                                color = textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = "Buka modul",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = blueAccent,
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = null,
+                                    tint = blueAccent,
+                                    modifier = Modifier.size(13.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+                else -> {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(blueAccent.copy(alpha = 0.1f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.MenuBook,
+                                contentDescription = null,
+                                tint = blueAccent,
+                                modifier = Modifier.size(21.dp),
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Belum ada modul dibuka",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = textPrimary,
+                            )
+                            Text(
+                                text = "Buka perpustakaan digital & modul pembelajaran untuk mulai belajar.",
+                                fontSize = 11.5.sp,
+                                color = textSecondary,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudentTodayScheduleSection(
+    todaySessions: List<LearningSession>,
+    onNavigateToSessions: () -> Unit,
+    onNavigateToSessionDetail: (String) -> Unit,
+) {
+    val isDark = LocalIsDarkTheme.current
+    val cardBg = if (isDark) Color(0xFF111113) else Color.White
+    val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
+    val dividerColor = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
+    val textPrimary = if (isDark) Color(0xFFF4F4F5) else Color(0xFF0F172A)
+    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+    val blueAccent = if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        StudentSectionHeader(
+            title = "Jadwal hari ini",
+            subtitle = "${todaySessions.size} sesi terjadwal hari ini",
+            actionText = "Lihat semua",
+            onActionClick = onNavigateToSessions,
+        )
+
+        if (todaySessions.isEmpty()) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable(onClick = onNavigateToSessions),
+                shape = RoundedCornerShape(16.dp),
+                color = cardBg,
+                border = BorderStroke(1.dp, cardBorder),
+                shadowElevation = 0.dp,
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (isDark) Color(0xFF18181B) else Color(0xFFF1F5F9)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.CalendarToday,
+                            contentDescription = null,
+                            tint = textSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Text(
+                        text = "Tidak ada sesi kelas terjadwal hari ini.",
+                        fontSize = 12.5.sp,
+                        color = textSecondary,
+                    )
+                }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                todaySessions.take(3).forEach { session ->
+                    val title = session.subjectName?.takeIf { it.isNotBlank() }
+                        ?: session.notes?.substringBefore(" • ")?.takeIf { it.isNotBlank() }
+                        ?: "Mata Pelajaran"
+                    val time = formatSessionTime(session.scheduledAt ?: session.startedAt)
+                    val teacher = session.notes?.substringAfter(" • ")?.substringBefore(" (")?.trim().orEmpty()
+                    val subText = if (teacher.isNotBlank()) "Kelas Pembelajaran • $teacher" else "Kelas Pembelajaran"
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { onNavigateToSessionDetail(session.id) },
+                        shape = RoundedCornerShape(16.dp),
+                        color = cardBg,
+                        border = BorderStroke(1.dp, cardBorder),
+                        shadowElevation = 0.dp,
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(
+                                modifier = Modifier.width(44.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text(
+                                    text = time,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = blueAccent,
+                                )
+                                Text(
+                                    text = "WIB",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = textSecondary,
+                                )
+                            }
+
+                            Spacer(Modifier.width(12.dp))
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .height(28.dp)
+                                    .background(dividerColor)
+                            )
+                            Spacer(Modifier.width(14.dp))
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = title,
+                                    fontSize = 14.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = subText,
+                                    fontSize = 11.5.sp,
+                                    color = textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = null,
+                                tint = textSecondary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private data class StudentCenterTrackerCardItem(
+    val id: String,
+    val title: String,
+    val subjectName: String,
+    val category: String, // "MATERIAL", "ASSIGNMENT", "QUIZ"
+    val thumbnailUrl: String? = null,
+    val isVideo: Boolean = false,
+    val teacherName: String? = null,
+    val timestampDisplay: String,
+    val statusBadge: String,
+    val badgeBg: Color,
+    val badgeTextColor: Color,
+    val accentColor: Color,
+    val progressPercent: Int? = null,
+    val actionLabel: String,
+    val rawBook: BookReadingItem? = null,
+)
+
+private fun formatStudyTrackerTimestamp(dateIso: String?, fallbackLabel: String): String {
+    if (!dateIso.isNullOrBlank()) {
+        val formatted = com.schoolos.android.core.common.formatPublishTimestamp(dateIso)
+        if (formatted.isNotBlank()) {
+            // e.g. "27 Nov 2026, 13:59 WIB" -> "Rilis • 27 Nov • 13:59 WIB"
+            val prefix = when {
+                fallbackLabel.startsWith("Tenggat", ignoreCase = true) -> "Tenggat"
+                fallbackLabel.startsWith("Selesai", ignoreCase = true) -> "Selesai"
+                fallbackLabel.startsWith("Terkirim", ignoreCase = true) -> "Terkirim"
+                fallbackLabel.startsWith("Dikerjakan", ignoreCase = true) -> "Dikerjakan"
+                fallbackLabel.startsWith("Jadwal", ignoreCase = true) -> "Jadwal"
+                else -> "Rilis"
+            }
+            val cleanPart = formatted
+                .replace(Regex("""\s+20\d{2},\s*"""), " • ")
+                .replace(", ", " • ")
+            return "$prefix • $cleanPart"
+        }
+    }
+    return fallbackLabel.ifBlank { "Rilis terbaru" }
+}
+
+@Composable
+private fun StudentStudyCenterSection(
+    weeklyActivity: WeeklyActivity?,
+    studentAssignments: List<Assignment>,
+    studentMaterials: List<LearningMaterial>,
+    activeReadingHistory: List<BookReadingItem>,
+    studyTracker: com.schoolos.android.domain.model.StudyTracker?,
+    onNavigateToMaterials: () -> Unit,
+    onNavigateToAssignments: () -> Unit,
+    onNavigateToQuizzes: () -> Unit,
+    onNavigateToProgress: () -> Unit,
+    onNavigateToAssignmentDetail: (String) -> Unit,
+    onNavigateToMaterialDetail: (String) -> Unit,
+    onNavigateToQuizDetail: (String) -> Unit,
+    onOpenBookReading: (BookReadingItem) -> Unit,
+) {
+    val isDark = LocalIsDarkTheme.current
+    val cardBg = if (isDark) Color(0xFF111113) else Color.White
+    val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
+    val textPrimary = if (isDark) Color(0xFFF4F4F5) else Color(0xFF0F172A)
+    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+    val blueAccent = if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
+
+    var activeTab by remember { mutableStateOf("missed") }
+    var showAllItems by remember(activeTab) { mutableStateOf(false) }
+
+    val materialById = remember(studentMaterials) { studentMaterials.associateBy { it.id } }
+    val assignmentById = remember(studentAssignments) { studentAssignments.associateBy { it.id } }
+    val bookById = remember(activeReadingHistory) { activeReadingHistory.associateBy { it.materialId ?: it.id } }
+
+    fun StudyTrackerItem.toCardItem(tabKey: String): StudentCenterTrackerCardItem {
+        val mat = materialById[id]
+        val asg = assignmentById[id]
+        val book = bookById[id] ?: activeReadingHistory.firstOrNull { it.id == id }
+        val thumb = thumbnailUrl?.takeIf { it.isNotBlank() } ?: mat?.thumbnailUrl ?: asg?.thumbnailUrl ?: book?.coverUrl
+        val isVideo = mat?.materialType == MaterialType.VIDEO || subType.equals("VIDEO", ignoreCase = true)
+        val teacher = teacherName?.takeIf { it.isNotBlank() }
+            ?: mat?.teacherName?.takeIf { it.isNotBlank() }
+            ?: asg?.teacherName?.takeIf { it.isNotBlank() }
+
+        val accent = when (badgeVariant.lowercase()) {
+            "success" -> if (isDark) Color(0xFF34D399) else Color(0xFF16A34A)
+            "danger" -> if (isDark) Color(0xFFF87171) else Color(0xFFDC2626)
+            "info" -> blueAccent
+            else -> if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309)
+        }
+        val bBg = when (badgeVariant.lowercase()) {
+            "success" -> if (isDark) Color(0xFF0A2B1D) else Color(0xFFDCFCE7)
+            "danger" -> if (isDark) Color(0xFF2B1215) else Color(0xFFFEE2E2)
+            "info" -> if (isDark) Color(0xFF0F2540) else Color(0xFFE0F2FE)
+            else -> if (isDark) Color(0xFF2B1F09) else Color(0xFFFEF3C7)
+        }
+        val actionLabel = when (itemType.uppercase()) {
+            "MATERIAL" -> when (tabKey) {
+                "history" -> "Baca Lagi"
+                "in_progress" -> if ((progressPercent ?: 0) > 0) "Lanjutkan" else "Buka Materi"
+                else -> "Buka Materi"
+            }
+            "ASSIGNMENT" -> when (tabKey) {
+                "in_progress" -> if (statusBadge.contains("Perbaikan", ignoreCase = true)) "Perbaiki Tugas" else "Kirimkan"
+                "missed" -> "Kirimkan"
+                else -> "Lihat Tugas"
+            }
+            "QUIZ" -> when (tabKey) {
+                "in_progress" -> if (statusBadge.contains("Berlangsung", ignoreCase = true)) "Lanjut Ujian" else "Ikuti Kuis"
+                "missed" -> "Ikuti Kuis"
+                else -> "Hasil Kuis"
+            }
+            else -> "Buka Materi"
+        }
+        return StudentCenterTrackerCardItem(
+            id = id,
+            title = title,
+            subjectName = subjectName,
+            category = itemType.uppercase(),
+            thumbnailUrl = thumb,
+            isVideo = isVideo,
+            teacherName = teacher,
+            timestampDisplay = formatStudyTrackerTimestamp(dateIso ?: mat?.createdAt ?: asg?.dueAt, timestampLabel),
+            statusBadge = statusBadge,
+            badgeBg = bBg,
+            badgeTextColor = accent,
+            accentColor = accent,
+            progressPercent = progressPercent,
+            actionLabel = actionLabel,
+            rawBook = book,
+        )
+    }
+
+    val todayIso = remember {
+        try {
+            SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).apply {
+                timeZone = TimeZone.getTimeZone("Asia/Jakarta")
+            }.format(Date())
+        } catch (_: Exception) { "" }
+    }
+
+    val missedItems = remember(studyTracker, studentAssignments, studentMaterials, todayIso, isDark) {
+        if (studyTracker != null) {
+            return@remember studyTracker.missed.items.map { it.toCardItem("missed") }
+        }
+        val list = mutableListOf<StudentCenterTrackerCardItem>()
+        studentMaterials.filter { !it.isCompleted }.forEach { m ->
+            list.add(
+                StudentCenterTrackerCardItem(
+                    id = m.id,
+                    title = m.title,
+                    subjectName = m.subject,
+                    category = "MATERIAL",
+                    thumbnailUrl = m.thumbnailUrl,
+                    isVideo = m.materialType == MaterialType.VIDEO,
+                    teacherName = m.teacherName,
+                    timestampDisplay = formatStudyTrackerTimestamp(m.releaseAt ?: m.createdAt, "Rilis terbaru"),
+                    statusBadge = "Belum Dibuka",
+                    badgeBg = if (isDark) Color(0xFF2B1F09) else Color(0xFFFEF3C7),
+                    badgeTextColor = if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309),
+                    accentColor = blueAccent,
+                    actionLabel = "Buka Materi",
+                )
+            )
+        }
+        studentAssignments.filter { a ->
+            val notDone = !a.status.equals("submitted", true) && !a.status.equals("graded", true)
+            val due = a.dueAt?.take(10) ?: ""
+            notDone && due.isNotBlank() && due < todayIso
+        }.forEach { a ->
+            list.add(
+                StudentCenterTrackerCardItem(
+                    id = a.id,
+                    title = a.title,
+                    subjectName = a.subjectName ?: "Mata Pelajaran",
+                    category = "ASSIGNMENT",
+                    thumbnailUrl = a.thumbnailUrl,
+                    teacherName = a.teacherName,
+                    timestampDisplay = formatStudyTrackerTimestamp(a.dueAt, "Tenggat lewat"),
+                    statusBadge = "Lewat Tenggat",
+                    badgeBg = if (isDark) Color(0xFF2B1215) else Color(0xFFFEE2E2),
+                    badgeTextColor = if (isDark) Color(0xFFF87171) else Color(0xFFDC2626),
+                    accentColor = Color(0xFFDC2626),
+                    actionLabel = "Kirimkan",
+                )
+            )
+        }
+        list
+    }
+
+    val inProgressItems = remember(studyTracker, activeReadingHistory, studentAssignments, todayIso, isDark) {
+        if (studyTracker != null) {
+            return@remember studyTracker.inProgress.items.map { it.toCardItem("in_progress") }
+        }
+        val list = mutableListOf<StudentCenterTrackerCardItem>()
+        studentAssignments.filter { a ->
+            val notDone = !a.status.equals("submitted", true) && !a.status.equals("graded", true)
+            val due = a.dueAt?.take(10) ?: ""
+            notDone && (due.isBlank() || due >= todayIso)
+        }.forEach { a ->
+            list.add(
+                StudentCenterTrackerCardItem(
+                    id = a.id,
+                    title = a.title,
+                    subjectName = a.subjectName ?: "Mata Pelajaran",
+                    category = "ASSIGNMENT",
+                    thumbnailUrl = a.thumbnailUrl,
+                    teacherName = a.teacherName,
+                    timestampDisplay = formatStudyTrackerTimestamp(a.dueAt, "Tugas Aktif"),
+                    statusBadge = "Belum Dikerjakan",
+                    badgeBg = if (isDark) Color(0xFF2B1F09) else Color(0xFFFEF3C7),
+                    badgeTextColor = if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309),
+                    accentColor = blueAccent,
+                    actionLabel = "Kirimkan",
+                )
+            )
+        }
+        list
+    }
+
+    val historyItems = remember(studyTracker, weeklyActivity, studentAssignments, isDark) {
+        if (studyTracker != null) {
+            return@remember studyTracker.history.items.map { it.toCardItem("history") }
+        }
+        studentAssignments.filter { it.status.equals("submitted", true) || it.status.equals("graded", true) }.map { a ->
+            StudentCenterTrackerCardItem(
+                id = a.id,
+                title = a.title,
+                subjectName = a.subjectName ?: "Mata Pelajaran",
+                category = "ASSIGNMENT",
+                thumbnailUrl = a.thumbnailUrl,
+                teacherName = a.teacherName,
+                timestampDisplay = formatStudyTrackerTimestamp(a.updatedAt, "Terkirim"),
+                statusBadge = if (a.status.equals("graded", true)) "Dinilai Guru" else "Sudah Dikumpulkan",
+                badgeBg = if (isDark) Color(0xFF0A2B1D) else Color(0xFFDCFCE7),
+                badgeTextColor = if (isDark) Color(0xFF34D399) else Color(0xFF16A34A),
+                accentColor = Color(0xFF16A34A),
+                actionLabel = "Lihat Tugas",
+            )
+        }
+    }
+
+    val missedCount = studyTracker?.missed?.totalCount ?: missedItems.size
+    val inProgressCount = studyTracker?.inProgress?.totalCount ?: inProgressItems.size
+    val historyCount = studyTracker?.history?.totalCount ?: historyItems.size
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        StudentSectionHeader(
+            title = "Pusat belajar & tugas",
+            subtitle = "Semua materi dan tugas dalam satu tempat.",
+            actionText = null,
+        )
+
+        // 3 Summary Tiles: Terlewat | Belum selesai | Riwayat belajar
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            StudyCenterSummaryTile(
+                count = missedCount,
+                label = "Terlewat",
+                selected = activeTab == "missed",
+                selectedBg = if (isDark) Color(0xFF2B1215) else Color(0xFFFDECEB),
+                selectedBorder = if (isDark) Color(0xFF7F1D1D) else Color(0xFFFECACA),
+                selectedCountColor = if (isDark) Color(0xFFF87171) else Color(0xFFDC2626),
+                modifier = Modifier.weight(1f),
+                onClick = { activeTab = "missed" },
+            )
+            StudyCenterSummaryTile(
+                count = inProgressCount,
+                label = "Belum selesai",
+                selected = activeTab == "in_progress",
+                selectedBg = if (isDark) Color(0xFF2D1F08) else Color(0xFFFEF3C7),
+                selectedBorder = if (isDark) Color(0xFF78350F) else Color(0xFFFDE68A),
+                selectedCountColor = if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309),
+                modifier = Modifier.weight(1f),
+                onClick = { activeTab = "in_progress" },
+            )
+            StudyCenterSummaryTile(
+                count = historyCount,
+                label = "Riwayat belajar",
+                selected = activeTab == "history",
+                selectedBg = if (isDark) Color(0xFF0A2B1D) else Color(0xFFDCFCE7),
+                selectedBorder = if (isDark) Color(0xFF14532D) else Color(0xFFBBF7D0),
+                selectedCountColor = if (isDark) Color(0xFF34D399) else Color(0xFF16A34A),
+                modifier = Modifier.weight(1f),
+                onClick = { activeTab = "history" },
+            )
+        }
+
+        val currentItems = when (activeTab) {
+            "missed" -> missedItems
+            "in_progress" -> inProgressItems
+            else -> historyItems
+        }
+        val currentTotalCount = when (activeTab) {
+            "missed" -> missedCount
+            "in_progress" -> inProgressCount
+            else -> historyCount
+        }
+        val sectionTitle = when (activeTab) {
+            "missed" -> "Materi tertinggal"
+            "in_progress" -> "Belum selesai"
+            else -> "Riwayat belajar"
+        }
+        val sectionDesc = when (activeTab) {
+            "missed" -> "Materi sebelum hari ini, tugas lewat tenggat, dan kuis yang terlewat. Materi belum pernah dibuka; klik untuk membaca modul."
+            "in_progress" -> "Materi yang sedang dipelajari, tugas aktif/revisi guru, serta kuis aktif yang belum diselesaikan."
+            else -> "Materi yang sudah tuntas dipelajari serta tugas dan kuis yang telah dikerjakan."
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = sectionTitle,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = textPrimary,
+            )
+            Text(
+                text = sectionDesc,
+                fontSize = 11.5.sp,
+                lineHeight = 16.sp,
+                color = textSecondary,
+            )
+        }
+
+        if (currentItems.isEmpty()) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = cardBg,
+                border = BorderStroke(1.dp, cardBorder),
+                shadowElevation = 0.dp,
+            ) {
+                Text(
+                    text = when (activeTab) {
+                        "missed" -> "Hebat! Tidak ada materi atau tugas yang terlewat."
+                        "in_progress" -> "Semua materi dan tugas yang dimulai sudah diselesaikan."
+                        else -> "Belum ada riwayat aktivitas belajar yang tercatat."
+                    },
+                    fontSize = 12.sp,
+                    color = textSecondary,
+                    modifier = Modifier.padding(16.dp),
+                )
+            }
+        } else {
+            val visibleItems = if (showAllItems) currentItems else currentItems.take(5)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                visibleItems.forEach { item ->
+                    val fallbackRes = when {
+                        item.isVideo -> CoreR.drawable.ic_modern_video
+                        item.category == "ASSIGNMENT" -> CoreR.drawable.ic_modern_tasks
+                        item.category == "QUIZ" -> CoreR.drawable.ic_modern_quiz
+                        else -> CoreR.drawable.ic_modern_book
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .clickable {
+                                when (item.category) {
+                                    "MATERIAL" -> {
+                                        if (item.rawBook != null) onOpenBookReading(item.rawBook)
+                                        else onNavigateToMaterialDetail(item.id)
+                                    }
+                                    "ASSIGNMENT" -> onNavigateToAssignmentDetail(item.id)
+                                    "QUIZ" -> onNavigateToQuizDetail(item.id)
+                                    else -> onNavigateToProgress()
+                                }
+                            },
+                        shape = RoundedCornerShape(18.dp),
+                        color = cardBg,
+                        border = BorderStroke(1.dp, cardBorder),
+                        shadowElevation = 0.dp,
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                ModuleThumbnailBox(
+                                    thumbnailUrl = item.thumbnailUrl,
+                                    fallbackIconRes = fallbackRes,
+                                    accentColor = item.accentColor,
+                                    width = 112.dp,
+                                    height = 76.dp,
+                                    cornerRadius = 12.dp,
+                                    showVideoPlayOverlay = item.isVideo,
+                                )
+
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = item.subjectName,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = blueAccent,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = item.title,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = textPrimary,
+                                        lineHeight = 18.sp,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = item.timestampDisplay,
+                                        fontSize = 11.sp,
+                                        color = textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (!item.teacherName.isNullOrBlank()) {
+                                        Text(
+                                            text = "Guru pengampu: ${item.teacherName}",
+                                            fontSize = 11.sp,
+                                            color = textSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = item.badgeBg,
+                                    shadowElevation = 0.dp,
+                                ) {
+                                    Text(
+                                        text = item.statusBadge,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = item.badgeTextColor,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                }
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = item.actionLabel,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = blueAccent,
+                                    )
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                        contentDescription = null,
+                                        tint = blueAccent,
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (currentTotalCount > 5 || currentItems.size > 5) {
+                    val ctaBg = if (isDark) Color(0xFF0F2540) else Color(0xFFEEF4FF)
+                    val ctaBorder = if (isDark) Color(0xFF1E3A5F) else Color(0xFFDBEAFE)
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                if (currentItems.size > 5) {
+                                    showAllItems = !showAllItems
+                                } else if (activeTab == "missed" && missedItems.any { it.category == "MATERIAL" }) {
+                                    onNavigateToMaterials()
+                                } else {
+                                    onNavigateToAssignments()
+                                }
+                            },
+                        shape = RoundedCornerShape(12.dp),
+                        color = ctaBg,
+                        border = BorderStroke(1.dp, ctaBorder),
+                        shadowElevation = 0.dp,
+                    ) {
+                        Text(
+                            text = if (showAllItems) "Tampilkan Lebih Sedikit" else "Lihat Semua ($currentTotalCount)",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = blueAccent,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudyCenterSummaryTile(
+    count: Int,
+    label: String,
+    selected: Boolean,
+    selectedBg: Color,
+    selectedBorder: Color,
+    selectedCountColor: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val isDark = LocalIsDarkTheme.current
+    val defaultBg = if (isDark) Color(0xFF111113) else Color.White
+    val defaultBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
+    val textPrimary = if (isDark) Color(0xFFF4F4F5) else Color(0xFF0F172A)
+    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        color = if (selected) selectedBg else defaultBg,
+        border = BorderStroke(1.dp, if (selected) selectedBorder else defaultBorder),
+        shadowElevation = 0.dp,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = "$count",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = if (selected) selectedCountColor else textPrimary,
+            )
+            Text(
+                text = label,
+                fontSize = 11.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (selected) selectedCountColor else textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun StudentAcademicPerformanceSection(
+    gradeAverage: String,
+    gradeStatus: String,
+    gradeTrendPoints: List<Float>,
+    topGradeSubjects: List<SubjectGradeSummary>,
+    studentProgress: Progress?,
+    progressPercentage: Float,
+    onNavigateToGrades: () -> Unit,
+    onNavigateToProgress: () -> Unit,
+) {
+    val isDark = LocalIsDarkTheme.current
+    val cardBg = if (isDark) Color(0xFF111113) else Color.White
+    val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
+    val innerBg = if (isDark) Color(0xFF16171C) else Color(0xFFF8FAFC)
+    val innerBorder = if (isDark) Color(0xFF24262E) else Color(0xFFE2E8F0)
+    val textPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+    val blueAccent = if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
+    val emeraldAccent = if (isDark) Color(0xFF34D399) else Color(0xFF059669)
+    val amberAccent = if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
+    val trackColor = if (isDark) Color(0xFF23252E) else Color(0xFFE2E8F0)
+
+    val avgNum = gradeAverage.toDoubleOrNull() ?: 0.0
+    val hasGrade = gradeAverage != "-" && avgNum > 0.0
+    val readinessPct = (progressPercentage * 100f).toInt().coerceIn(0, 100)
+    val targetSweep = if (hasGrade) (avgNum / 100.0).toFloat().coerceIn(0.04f, 1f) else progressPercentage.coerceIn(0.04f, 1f)
+    val animatedSweep by animateFloatAsState(
+        targetValue = targetSweep,
+        animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+        label = "academicSweep",
+    )
+
+    val predicateLabel = when {
+        !hasGrade -> "Progres Belajar $readinessPct%"
+        avgNum >= 85.0 -> "Sangat Baik"
+        avgNum >= 75.0 -> "Tuntas KKTP"
+        else -> "Perlu Penguatan"
+    }
+    val predicateColor = when {
+        !hasGrade -> blueAccent
+        avgNum >= 85.0 -> emeraldAccent
+        avgNum >= 75.0 -> blueAccent
+        else -> amberAccent
+    }
+    val letterPredicate = when {
+        !hasGrade -> "$readinessPct%"
+        avgNum >= 88.0 -> "A"
+        avgNum >= 78.0 -> "B"
+        avgNum >= 68.0 -> "C"
+        else -> "D"
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        StudentSectionHeader(
+            title = "Performa akademik",
+            subtitle = if (hasGrade) "Rata-rata rapor & ketuntasan modul" else "Ringkasan kesiapan evaluasi semester",
+            actionText = "Lihat semua",
+            onActionClick = onNavigateToGrades,
+        )
+
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(
+                    elevation = if (isDark) 0.dp else 8.dp,
+                    shape = RoundedCornerShape(22.dp),
+                    ambientColor = blueAccent.copy(alpha = 0.06f),
+                    spotColor = blueAccent.copy(alpha = 0.12f),
+                )
+                .clip(RoundedCornerShape(22.dp))
+                .clickable(onClick = onNavigateToGrades),
+            shape = RoundedCornerShape(22.dp),
+            color = cardBg,
+            border = BorderStroke(1.dp, cardBorder),
+            shadowElevation = 0.dp,
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                // Top pill strip
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(9.dp),
+                        color = blueAccent.copy(alpha = if (isDark) 0.14f else 0.10f),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.TrendingUp,
+                                contentDescription = null,
+                                tint = blueAccent,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Text(
+                                text = "CAPAIAN SEMESTER",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = blueAccent,
+                                letterSpacing = 0.4.sp,
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(9.dp),
+                        color = predicateColor.copy(alpha = if (isDark) 0.14f else 0.10f),
+                        border = BorderStroke(0.6.dp, predicateColor.copy(alpha = 0.25f)),
+                    ) {
+                        Text(
+                            text = predicateLabel,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = predicateColor,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+
+                // Main Score + Radial Mastery Ring Row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (hasGrade) {
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text(
+                                    text = String.format(Locale.US, "%.1f", avgNum),
+                                    fontSize = 34.sp,
+                                    lineHeight = 36.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = textPrimary,
+                                    letterSpacing = (-1).sp,
+                                )
+                                Text(
+                                    text = " / 100",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = textSecondary,
+                                    modifier = Modifier.padding(bottom = 5.dp, start = 2.dp),
+                                )
+                            }
+                            Text(
+                                text = gradeStatus.ifBlank { "${topGradeSubjects.size} mapel terevaluasi" },
+                                fontSize = 12.sp,
+                                color = textSecondary,
+                            )
+                        } else {
+                            Text(
+                                text = "Menunggu Nilai Rapor",
+                                fontSize = 17.5.sp,
+                                lineHeight = 22.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = textPrimary,
+                                letterSpacing = (-0.3).sp,
+                            )
+                            Text(
+                                text = "Rekap nilai semester tampil otomatis setelah guru menuntaskan koreksi.",
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.sp,
+                                color = textSecondary,
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.width(12.dp))
+
+                    Box(
+                        modifier = Modifier.size(72.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val strokeW = 7.dp.toPx()
+                            val pad = strokeW / 2f
+                            val arcSize = Size(size.width - strokeW, size.height - strokeW)
+                            drawArc(
+                                color = trackColor,
+                                startAngle = -90f,
+                                sweepAngle = 360f,
+                                useCenter = false,
+                                topLeft = Offset(pad, pad),
+                                size = arcSize,
+                                style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                            )
+                            drawArc(
+                                brush = Brush.sweepGradient(
+                                    listOf(blueAccent, predicateColor, blueAccent)
+                                ),
+                                startAngle = -90f,
+                                sweepAngle = 360f * animatedSweep,
+                                useCenter = false,
+                                topLeft = Offset(pad, pad),
+                                size = arcSize,
+                                style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = letterPredicate,
+                                fontSize = if (hasGrade) 20.sp else 15.sp,
+                                fontWeight = FontWeight.Black,
+                                color = textPrimary,
+                            )
+                            Text(
+                                text = if (hasGrade) "Predikat" else "Siap",
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = textSecondary,
+                            )
+                        }
+                    }
+                }
+
+                // Trend Sparkline when multiple evaluations exist, else 3-tile Academic Readiness Matrix
+                if (hasGrade && gradeTrendPoints.size >= 2) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = innerBg,
+                        border = BorderStroke(0.8.dp, innerBorder),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "Grafik Tren Evaluasi",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = textPrimary,
+                                )
+                                val maxScore = gradeTrendPoints.maxOrNull()?.toInt() ?: 100
+                                Text(
+                                    text = "Tertinggi $maxScore",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = emeraldAccent,
+                                )
+                            }
+                            Canvas(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                            ) {
+                                val pts = gradeTrendPoints.takeLast(8)
+                                val minV = (pts.minOrNull() ?: 0f).coerceAtLeast(0f)
+                                val maxV = (pts.maxOrNull() ?: 100f).coerceAtLeast(minV + 10f)
+                                val stepX = if (pts.size > 1) size.width / (pts.size - 1) else size.width
+                                val linePath = Path()
+                                val fillPath = Path()
+                                val offsets = pts.mapIndexed { idx, v ->
+                                    val x = idx * stepX
+                                    val norm = ((v - minV) / (maxV - minV)).coerceIn(0f, 1f)
+                                    val y = size.height - 6.dp.toPx() - norm * (size.height - 12.dp.toPx())
+                                    Offset(x, y)
+                                }
+                                offsets.forEachIndexed { idx, pt ->
+                                    if (idx == 0) {
+                                        linePath.moveTo(pt.x, pt.y)
+                                        fillPath.moveTo(pt.x, size.height)
+                                        fillPath.lineTo(pt.x, pt.y)
+                                    } else {
+                                        val prev = offsets[idx - 1]
+                                        val midX = (prev.x + pt.x) / 2f
+                                        linePath.cubicTo(midX, prev.y, midX, pt.y, pt.x, pt.y)
+                                        fillPath.cubicTo(midX, prev.y, midX, pt.y, pt.x, pt.y)
+                                    }
+                                }
+                                offsets.lastOrNull()?.let { last ->
+                                    fillPath.lineTo(last.x, size.height)
+                                    fillPath.close()
+                                }
+                                drawPath(
+                                    path = fillPath,
+                                    brush = Brush.verticalGradient(
+                                        listOf(blueAccent.copy(alpha = 0.24f), Color.Transparent)
+                                    ),
+                                )
+                                drawPath(
+                                    path = linePath,
+                                    color = blueAccent,
+                                    style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                                )
+                                offsets.forEach { pt ->
+                                    drawCircle(color = blueAccent, radius = 3.5.dp.toPx(), center = pt)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    val matLabel = studentProgress?.let { "${it.lessonCompleted}/${it.lessonTotal}" } ?: "Aktif"
+                    val taskLabel = studentProgress?.let { "${it.assignmentCompleted}/${it.assignmentTotal}" } ?: "Aktif"
+                    val quizLabel = studentProgress?.let { "${it.quizCompleted}/${it.quizTotal}" } ?: "Siap"
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        AcademicMiniStatTile("Materi", matLabel, blueAccent, innerBg, innerBorder, textPrimary, textSecondary, Modifier.weight(1f))
+                        AcademicMiniStatTile("Tugas", taskLabel, emeraldAccent, innerBg, innerBorder, textPrimary, textSecondary, Modifier.weight(1f))
+                        AcademicMiniStatTile("Kuis CBT", quizLabel, amberAccent, innerBg, innerBorder, textPrimary, textSecondary, Modifier.weight(1f))
+                    }
+                }
+
+                // Top subject bars when available
+                if (topGradeSubjects.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "Mata Pelajaran Teratas",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = textSecondary,
+                        )
+                        topGradeSubjects.take(3).forEach { subj ->
+                            val scoreInt = subj.finalScore.toInt()
+                            val subjBarFrac = (subj.finalScore / 100.0).toFloat().coerceIn(0.05f, 1f)
+                            val barCol = if (scoreInt >= 80) emeraldAccent else blueAccent
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = innerBg,
+                                border = BorderStroke(0.8.dp, innerBorder),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                                    ) {
+                                        Text(
+                                            text = subj.subjectName,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(5.dp)
+                                                .clip(RoundedCornerShape(3.dp))
+                                                .background(trackColor),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth(subjBarFrac)
+                                                    .fillMaxHeight()
+                                                    .clip(RoundedCornerShape(3.dp))
+                                                    .background(barCol),
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = "$scoreInt",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = barCol,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = innerBorder, thickness = 0.8.dp)
+
+                // Footer Navigation Bar
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = if (hasGrade) "Ketuk untuk transkrip lengkap" else "Lihat perkembangan belajar",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = textSecondary,
+                    )
+                    Surface(
+                        onClick = if (hasGrade) onNavigateToGrades else onNavigateToProgress,
+                        shape = RoundedCornerShape(10.dp),
+                        color = blueAccent.copy(alpha = if (isDark) 0.16f else 0.10f),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = if (hasGrade) "Buka Rapor" else "Detail Progres",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = blueAccent,
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = null,
+                                tint = blueAccent,
+                                modifier = Modifier.size(13.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AcademicMiniStatTile(
+    label: String,
+    value: String,
+    dotColor: Color,
+    bg: Color,
+    border: Color,
+    textPrimary: Color,
+    textSecondary: Color,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(13.dp),
+        color = bg,
+        border = BorderStroke(0.8.dp, border),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(dotColor),
+                )
+                Text(
+                    text = label,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = textSecondary,
+                    maxLines = 1,
+                )
+            }
+            Text(
+                text = value,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = textPrimary,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun StudentWeeklyActivitySection(
+    weeklyActivity: WeeklyActivity?,
+    onNavigateToMaterials: () -> Unit,
+    onNavigateToAssignments: () -> Unit,
+    onNavigateToQuizzes: () -> Unit,
+    onNavigateToProgress: () -> Unit,
+) {
+    val isDark = LocalIsDarkTheme.current
+    val cardBg = if (isDark) Color(0xFF111113) else Color.White
+    val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
+    val innerBg = if (isDark) Color(0xFF16171C) else Color(0xFFF8FAFC)
+    val innerBorder = if (isDark) Color(0xFF24262E) else Color(0xFFE2E8F0)
+    val textPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+    val blueAccent = if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
+    val emeraldAccent = if (isDark) Color(0xFF34D399) else Color(0xFF059669)
+    val violetAccent = if (isDark) Color(0xFFA78BFA) else Color(0xFF7C3AED)
+    val barTrack = if (isDark) Color(0xFF23252E) else Color(0xFFE2E8F0)
+
+    val days = remember(weeklyActivity) {
+        val loaded = weeklyActivity?.days.orEmpty()
+        if (loaded.isNotEmpty()) {
+            loaded.take(6)
+        } else {
+            val todayDow = try {
+                java.time.LocalDate.now(java.time.ZoneId.of("Asia/Jakarta")).dayOfWeek.value
+            } catch (_: Throwable) { 5 }
+            listOf("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu").mapIndexed { idx, name ->
+                DailyActivityStat(
+                    date = "",
+                    dayName = name,
+                    dayShort = name.take(3),
+                    dayNumber = idx + 1,
+                    isToday = (idx + 1) == todayDow,
+                    materialsCount = 0,
+                    assignmentsCount = 0,
+                    quizzesCount = 0,
+                    totalCount = 0,
+                    activities = emptyList(),
+                )
+            }
+        }
+    }
+
+    val totalWeekActivities = remember(days, weeklyActivity) {
+        weeklyActivity?.totalActivities ?: days.sumOf { it.totalCount }
+    }
+    val activeDaysCount = remember(days) { days.count { it.totalCount > 0 } }
+    val totalMaterials = remember(days) { days.sumOf { it.materialsCount } }
+    val totalAssignments = remember(days) { days.sumOf { it.assignmentsCount } }
+    val totalQuizzes = remember(days) { days.sumOf { it.quizzesCount } }
+    val maxDayCount = remember(days) { (days.maxOfOrNull { it.totalCount } ?: 0).coerceAtLeast(1) }
+
+    val defaultIdx = remember(days) {
+        days.indexOfFirst { it.isToday }.coerceAtLeast(0)
+    }
+    var selectedDayIndex by remember(days) { mutableIntStateOf(defaultIdx) }
+    val currentDay = days.getOrNull(selectedDayIndex) ?: days.first()
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        StudentSectionHeader(
+            title = "Aktivitas belajar",
+            subtitle = "Log interaktif keterlibatan belajar mingguan",
+            actionText = "Lihat semua",
+            onActionClick = onNavigateToProgress,
+        )
+
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(
+                    elevation = if (isDark) 0.dp else 8.dp,
+                    shape = RoundedCornerShape(22.dp),
+                    ambientColor = blueAccent.copy(alpha = 0.06f),
+                    spotColor = blueAccent.copy(alpha = 0.12f),
+                ),
+            shape = RoundedCornerShape(22.dp),
+            color = cardBg,
+            border = BorderStroke(1.dp, cardBorder),
+            shadowElevation = 0.dp,
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                // Weekly Analytics Summary Strip
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "LOG PEKAN BERJALAN",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = blueAccent,
+                            letterSpacing = 0.4.sp,
+                        )
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(
+                                text = "$totalWeekActivities",
+                                fontSize = 26.sp,
+                                lineHeight = 28.sp,
+                                fontWeight = FontWeight.Black,
+                                color = textPrimary,
+                            )
+                            Text(
+                                text = " aktivitas",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = textSecondary,
+                                modifier = Modifier.padding(bottom = 3.dp),
+                            )
+                        }
+                        Text(
+                            text = if (activeDaysCount > 0) "$activeDaysCount hari aktif minggu ini" else "Belum ada aktivitas tercatat minggu ini",
+                            fontSize = 11.sp,
+                            color = textSecondary,
+                        )
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ActivityBreakdownPill("M", totalMaterials, violetAccent, innerBg, innerBorder)
+                        ActivityBreakdownPill("T", totalAssignments, blueAccent, innerBg, innerBorder)
+                        ActivityBreakdownPill("K", totalQuizzes, emeraldAccent, innerBg, innerBorder)
+                    }
+                }
+
+                // 6-Day Proportional Interactive Bar Selector
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = innerBg,
+                    border = BorderStroke(0.8.dp, innerBorder),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        days.forEachIndexed { index, day ->
+                            val isSelected = index == selectedDayIndex
+                            val dayShort = when (day.dayName.lowercase()) {
+                                "senin" -> "Sen"
+                                "selasa" -> "Sel"
+                                "rabu" -> "Rab"
+                                "kamis" -> "Kam"
+                                "jumat" -> "Jum"
+                                "sabtu" -> "Sab"
+                                else -> day.dayName.take(3)
+                            }
+                            val fillFrac = if (day.totalCount > 0) {
+                                (day.totalCount.toFloat() / maxDayCount.toFloat()).coerceIn(0.24f, 1f)
+                            } else {
+                                0.08f
+                            }
+                            val animatedFill by animateFloatAsState(
+                                targetValue = fillFrac,
+                                animationSpec = tween(durationMillis = 450),
+                                label = "dayBar$index",
+                            )
+
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (isSelected) blueAccent.copy(alpha = if (isDark) 0.16f else 0.10f) else Color.Transparent)
+                                    .border(
+                                        width = if (isSelected) 1.dp else 0.dp,
+                                        color = if (isSelected) blueAccent.copy(alpha = 0.45f) else Color.Transparent,
+                                        shape = RoundedCornerShape(12.dp),
+                                    )
+                                    .clickable { selectedDayIndex = index }
+                                    .padding(vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = "${day.totalCount}",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = when {
+                                        isSelected -> blueAccent
+                                        day.totalCount > 0 -> textPrimary
+                                        else -> textSecondary
+                                    },
+                                )
+
+                                Box(
+                                    modifier = Modifier
+                                        .width(10.dp)
+                                        .height(44.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(barTrack),
+                                    contentAlignment = Alignment.BottomCenter,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .fillMaxHeight(animatedFill)
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(
+                                                when {
+                                                    day.totalCount == 0 -> textSecondary.copy(alpha = 0.25f)
+                                                    isSelected -> blueAccent
+                                                    else -> blueAccent.copy(alpha = 0.58f)
+                                                }
+                                            ),
+                                    )
+                                }
+
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        text = dayShort,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isSelected || day.isToday) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected || day.isToday) blueAccent else textSecondary,
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .size(4.dp)
+                                            .clip(CircleShape)
+                                            .background(if (day.isToday) blueAccent else Color.Transparent),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = innerBorder, thickness = 0.8.dp)
+
+                // Selected Day Detail Header & Feed
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = "Aktivitas ${currentDay.dayName}",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = textPrimary,
+                        )
+                        if (currentDay.isToday) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = blueAccent.copy(alpha = if (isDark) 0.16f else 0.10f),
+                            ) {
+                                Text(
+                                    text = "Hari Ini",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = blueAccent,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = "${currentDay.activities.size} tercatat",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = textSecondary,
+                    )
+                }
+
+                if (currentDay.activities.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        currentDay.activities.forEach { act ->
+                            val (catColor, catIcon) = when (act.category) {
+                                "MATERIAL" -> violetAccent to Icons.AutoMirrored.Outlined.MenuBook
+                                "ASSIGNMENT" -> blueAccent to Icons.AutoMirrored.Outlined.Assignment
+                                "QUIZ" -> emeraldAccent to Icons.Outlined.AccessTime
+                                else -> Color(0xFFD97706) to Icons.Outlined.StarOutline
+                            }
+
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable {
+                                        when (act.category) {
+                                            "MATERIAL" -> onNavigateToMaterials()
+                                            "ASSIGNMENT" -> onNavigateToAssignments()
+                                            "QUIZ" -> onNavigateToQuizzes()
+                                        }
+                                    },
+                                shape = RoundedCornerShape(14.dp),
+                                color = innerBg,
+                                border = BorderStroke(0.8.dp, innerBorder),
+                                shadowElevation = 0.dp,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(catColor.copy(alpha = if (isDark) 0.16f else 0.12f)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = catIcon,
+                                            contentDescription = null,
+                                            tint = catColor,
+                                            modifier = Modifier.size(17.dp),
+                                        )
+                                    }
+
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = act.title,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = "${act.subjectName ?: "Pembelajaran"} • ${act.categoryLabel}",
+                                            fontSize = 11.sp,
+                                            color = textSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+
+                                    if (act.time.isNotBlank()) {
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = cardBg,
+                                            border = BorderStroke(0.6.dp, innerBorder),
+                                        ) {
+                                            Text(
+                                                text = "${act.time} WIB",
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = textSecondary,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable(onClick = onNavigateToMaterials),
+                        shape = RoundedCornerShape(14.dp),
+                        color = innerBg,
+                        border = BorderStroke(0.8.dp, innerBorder),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(blueAccent.copy(alpha = if (isDark) 0.15f else 0.10f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.MenuBook,
+                                    contentDescription = null,
+                                    tint = blueAccent,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(1.dp),
+                            ) {
+                                Text(
+                                    text = "Belum ada aktivitas pada hari ${currentDay.dayName}",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = textPrimary,
+                                )
+                                Text(
+                                    text = "Buka modul untuk mulai mencatat aktivitas belajar.",
+                                    fontSize = 11.sp,
+                                    color = textSecondary,
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = null,
+                                tint = blueAccent,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActivityBreakdownPill(
+    shortTag: String,
+    count: Int,
+    accent: Color,
+    bg: Color,
+    border: Color,
+) {
+    Surface(
+        shape = RoundedCornerShape(9.dp),
+        color = bg,
+        border = BorderStroke(0.8.dp, border),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text(
+                text = shortTag,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = accent,
+            )
+            Text(
+                text = "$count",
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = if (LocalIsDarkTheme.current) Color(0xFFF8FAFC) else Color(0xFF0F172A),
+            )
+        }
     }
 }
 
@@ -441,9 +2793,7 @@ internal fun StudentGreetingHeroCard(
     showStreak: Boolean = true,
 ) {
     val isDark = LocalIsDarkTheme.current
-    val cardBg = if (isDark) Color(0xFF111113) else Color.White
-    val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
-    val textPrimary = if (isDark) Color.White else Color(0xFF0F172A)
+    val textPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
     val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
 
     // Dynamic greeting based on current local hour
@@ -473,97 +2823,95 @@ internal fun StudentGreetingHeroCard(
     } else null
     val effectiveStreak = streakDays
 
-    Surface(
+    ExecutiveHeroSurface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = cardBg,
-        border = BorderStroke(1.dp, cardBorder),
-        shadowElevation = 0.dp
+        accentColor = StudentNeon,
+        cornerRadius = 22.dp,
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 15.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             // Top Pills: [KELAS] [NISN]
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val classBadgeBg = if (isDark) Color(0xFF0C243B) else Color(0xFFE0F2FE)
-                val classBadgeBorder = if (isDark) Color(0xFF0284C7).copy(alpha = 0.45f) else Color(0xFFBAE6FD)
-                val classBadgeText = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+                val classBadgeBg = if (isDark) Color(0xFF1B1D24) else Color.White
+                val classBadgeBorder = if (isDark) Color(0xFF2A2D37) else Color(0xFFDCE8FF)
 
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(10.dp),
                     color = classBadgeBg,
-                    border = BorderStroke(0.5.dp, classBadgeBorder)
+                    border = BorderStroke(0.8.dp, classBadgeBorder)
                 ) {
                     Text(
                         text = effectiveClass,
-                        color = classBadgeText,
+                        color = StudentNeon,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                     )
                 }
 
                 if (effectiveNisn != null) {
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (isDark) Color(0xFF27272A) else Color(0xFFF1F5F9)
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isDark) Color(0xFF1B1D24) else Color.White,
+                        border = BorderStroke(0.6.dp, if (isDark) Color(0xFF2A2D37) else Color(0xFFE2E8F0))
                     ) {
                         Text(
                             text = effectiveNisn,
-                            color = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B),
+                            color = textSecondary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                         )
                     }
                 }
             }
 
             // Greeting: Selamat Siang, [NAMA] 👋 & Subtitle
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = buildAnnotatedString {
                         append("$greeting, ")
-                        withStyle(SpanStyle(color = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7))) {
+                        withStyle(SpanStyle(color = StudentNeon)) {
                             append(firstName)
                         }
                         append(" 👋")
                     },
-                    fontSize = 15.sp,
-                    lineHeight = 18.sp,
+                    fontSize = 15.5.sp,
+                    lineHeight = 19.sp,
                     fontWeight = FontWeight.Bold,
                     color = textPrimary,
                     letterSpacing = (-0.2).sp
                 )
                 Text(
                     text = subtitle,
-                    fontSize = 11.sp,
+                    fontSize = 11.5.sp,
                     color = textSecondary,
-                    lineHeight = 14.sp
+                    lineHeight = 15.sp
                 )
             }
 
             // Streak Pill: 🔥 Streak: 5 Hari
-            val streakBadgeBg = if (isDark) Color(0xFF311C08) else Color(0xFFFFFBEB)
-            val streakBadgeBorder = if (isDark) Color(0xFFD97706).copy(alpha = 0.45f) else Color(0xFFFDE68A)
-            val streakBadgeText = if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
+            val streakBadgeBg = if (isDark) Color(0xFF1D1912) else Color.White
+            val streakBadgeBorder = if (isDark) Color(0xFFFBBF24).copy(alpha = 0.24f) else Color(0xFFFDE68A)
+            val streakBadgeText = if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309)
 
             if (showStreak) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     color = streakBadgeBg,
-                    border = BorderStroke(1.dp, streakBadgeBorder)
+                    border = BorderStroke(0.8.dp, streakBadgeBorder)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "🔥 Streak: $effectiveStreak Hari",
+                            text = "✦ Streak $effectiveStreak hari",
                             color = streakBadgeText,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold

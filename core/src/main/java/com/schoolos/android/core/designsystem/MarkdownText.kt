@@ -549,9 +549,174 @@ fun stripMarkdownForPreview(raw: String): String {
  * expands collapsed single-line pipe tables (`| Col | | :--- | | Val |`) onto separate lines,
  * and fixes asymmetrical LLM bold syntax (`*Term:**` -> `**Term:**`).
  */
+private val aiTypographyAndBrandReplacements: List<Pair<Regex, String>> = listOf(
+    Regex("""\bProdukturnya\b""") to "Produktivitasnya",
+    Regex("""\bprodukturnya\b""") to "produktivitasnya",
+    Regex("""\bProduktifitasnya\b""") to "Produktivitasnya",
+    Regex("""\bproduktifitasnya\b""") to "produktivitasnya",
+    Regex("""\bProduktifitas\b""") to "Produktivitas",
+    Regex("""\bproduktifitas\b""") to "produktivitas",
+    Regex("""\bMemprodukkan\b""") to "Memproduksi",
+    Regex("""\bmemprodukkan\b""") to "memproduksi",
+    Regex("""\bProdukkan\b""") to "Produksi",
+    Regex("""\bprodukkan\b""") to "produksi",
+    Regex("""\bKomarasi\b""") to "Kolaborasi",
+    Regex("""\bkomarasi\b""") to "kolaborasi",
+    Regex("""\bMengklafisikasikan\b""") to "Mengklasifikasikan",
+    Regex("""\bmengklafisikasikan\b""") to "mengklasifikasikan",
+    Regex("""\bAktifasi\b""") to "Aktivasi",
+    Regex("""\baktifasi\b""") to "aktivasi",
+    Regex("""\bAktifitas\b""") to "Aktivitas",
+    Regex("""\baktifitas\b""") to "aktivitas",
+    Regex("""\bEfektifitas\b""") to "Efektivitas",
+    Regex("""\befektifitas\b""") to "efektivitas",
+    Regex("""\bKwalitas\b""") to "Kualitas",
+    Regex("""\bkwalitas\b""") to "kualitas",
+    Regex("""\bSistim\b""") to "Sistem",
+    Regex("""\bsistim\b""") to "sistem",
+    Regex("""\bPELaksanaan\b""") to "PELAKSANAAN",
+    Regex("""\bPEMBelajaran\b""") to "PEMBELAJARAN",
+    Regex("""\bMenyalurkan motivasi\b""") to "Menumbuhkan motivasi",
+    Regex("""\bmenyalurkan motivasi\b""") to "menumbuhkan motivasi",
+    Regex("""\bMengerjakan masalah menyelenggarakan operasi hitung\b""") to "Menyelesaikan soal menggunakan operasi hitung",
+    Regex("""\bmengerjakan masalah menyelenggarakan operasi hitung\b""") to "menyelesaikan soal menggunakan operasi hitung",
+    Regex("""\bmasalah kata \(story problem\)""") to "soal cerita",
+    Regex("""\bMasalah kata \(story problem\)""") to "Soal cerita",
+    Regex("""\bTata Tertib Analisis Selanjutnya\b""") to "Tindak Lanjut Analisis Selanjutnya",
+    Regex("""\bAkselerasi Edu Al\b""") to "Akselerasi Edu AI",
+    Regex("""\bPlot/Plot\b""") to "Plot/Alur",
+    Regex("""\bplot/plot\b""") to "plot/alur",
+    Regex("""\bterhadap intrinsik teks\b""") to "terhadap unsur intrinsik teks",
+    Regex("""\bunsur manapun\b""", RegexOption.IGNORE_CASE) to "unsur mana pun",
+    Regex("""\bPenyanyi cerita\b""") to "Tokoh cerita",
+    Regex("""\bpenyanyi cerita\b""") to "tokoh cerita",
+    Regex("""\bKetataman hati\b""") to "Kesiapan belajar",
+    Regex("""\bketataman hati\b""") to "kesiapan belajar",
+    Regex("""\bUjian Capai\b""") to "Ujian Capaian",
+    Regex("""\bPraktek\b""") to "Praktik",
+    Regex("""\bpraktek\b""") to "praktik",
+    Regex("""\bSeksama\b""") to "Saksama",
+    Regex("""\bseksama\b""") to "saksama",
+    Regex("""\bKosa kata\b""") to "Kosakata",
+    Regex("""\bkosa kata\b""") to "kosakata",
+    Regex("""\bbantu buku gambar\b""") to "bantuan buku gambar",
+    Regex("""\bBantuans\b""") to "Bantuan",
+    Regex("""\bbantuans\b""") to "bantuan",
+    Regex("""\bIntrigue\b""") to "Konflik",
+    Regex("""\bintrigue\b""") to "konflik",
+    Regex("""\bvocab kunci\b""", RegexOption.IGNORE_CASE) to "kosakata kunci",
+    Regex("""\bmemahami vocab\b""", RegexOption.IGNORE_CASE) to "memahami kosakata",
+    Regex("""\bMembuat Collage\b""") to "Membuat kolase",
+    Regex("""\bmembuat Collage\b""") to "membuat kolase",
+    Regex("""\bCapaian Pembelajaran CP Tercapai\b""") to "Capaian Pembelajaran (CP) Tercapai",
+    Regex("""\(\s+([A-Za-z])""") to "($1",
+    Regex("""\bCAPAI PEMBELAJARAN\b""") to "CAPAIAN PEMBELAJARAN",
+    Regex("""\bCapai Pembelajaran\b""") to "Capaian Pembelajaran",
+    Regex("""\bcapai pembelajaran\b""") to "capaian pembelajaran",
+    Regex("""\bASSESMEN\b""") to "ASESMEN",
+    Regex("""\bAssesmen\b""") to "Asesmen",
+    Regex("""\bassesmen\b""") to "asesmen",
+    Regex("""\bSKELETASI SKEMA PEMBELAJARAN\b""") to "KERANGKA SKEMA PEMBELAJARAN",
+    Regex("""\bSkeletasi Skema Pembelajaran\b""") to "Kerangka Skema Pembelajaran",
+    Regex("""\bSkeletasi\b""") to "Kerangka",
+    Regex("""\bskeletasi\b""") to "kerangka",
+    Regex("""\bGurunya:""") to "Guru:",
+    Regex("""\bgurunya:""") to "guru:",
+    Regex("""\bAlat Rumpun Nilai\b""") to "Alat Bantu Nilai Tempat",
+    Regex("""\balat rumpun nilai\b""") to "alat bantu nilai tempat",
+    Regex("""\bKartu rumpun nilai\b""") to "Kartu nilai tempat",
+    Regex("""\bkartu rumpun nilai\b""") to "kartu nilai tempat",
+    Regex("""\bRumpun Nilai\b""") to "Nilai Tempat",
+    Regex("""\brumpun nilai\b""") to "nilai tempat",
+    Regex("""\brangkuman nilai\b""") to "tabel nilai tempat",
+    Regex("""\bLMS SchoolOS\b""", RegexOption.IGNORE_CASE) to "LMS Akselerasi Edu",
+    Regex("""SchoolOS \(Akselerasi Edu\)""") to "Akselerasi Edu",
+)
+
+private val latexFracRe = Regex("""\\frac\{([^{}]+)\}\{([^{}]+)\}""")
+private val latexSqrtRe = Regex("""\\sqrt\{([^{}]+)\}""")
+private val latexDotsRe = Regex("""\\(?:ldots|dots|cdots)\b""")
+private val mathBlockDelimiterRe = Regex("""\$\$([^$]+)\$\$""")
+private val mathInlineDelimiterRe = Regex("""\$([^$\n]{1,120}?)\$""")
+private val mathOperatorHintRe = Regex("""[=+\-×÷<>≤≥≠≈^\\]""")
+private val emojiNoSpacePrefixRe = Regex("""(\p{So}\uFE0F?)(?=[A-Za-z0-9*_`])""")
+private val rubricLowerStartRe = Regex(
+    """^(\s*(?:[-*•]\s+)?(?:\*\*)?(?:Skor\s+)?\d{1,2}(?:\*\*)?\s*:\s*)([a-z])""",
+    RegexOption.MULTILINE
+)
+private val strayLeadingNarrativeQuoteRe = Regex(
+    """^(\s*)"((?:Guru|Tutor|Siswa|Peserta didik)\b[^"\n]*)$""",
+    RegexOption.MULTILINE
+)
+
+private val leakedMetaNoteRe = Regex(
+    """\n*\*?Catatan:\s*Semua komponen di atas telah diverifikasi[\s\S]*$""",
+    RegexOption.IGNORE_CASE
+)
+private val duplicateSourceHeaderRe = Regex("""(📚\s*(?:\*\*)?Sumber:(?:\*\*)?\s*)\n+(?:📚\s*(?:\*\*)?Sumber:(?:\*\*)?\s*)""")
+
+fun normalizeAiTypographyAndMath(rawInput: String): String {
+    if (rawInput.isBlank()) return rawInput
+    var out = emojiNoSpacePrefixRe.replace(rawInput, "$1 ")
+    out = leakedMetaNoteRe.replace(out, "").trimEnd()
+    out = duplicateSourceHeaderRe.replace(out, "$1")
+
+    for ((re, good) in aiTypographyAndBrandReplacements) {
+        out = re.replace(out, good)
+    }
+
+    out = rubricLowerStartRe.replace(out) { m ->
+        "${m.groupValues[1]}${m.groupValues[2].uppercase()}"
+    }
+    out = strayLeadingNarrativeQuoteRe.replace(out, "$1$2")
+
+    out = latexFracRe.replace(out) { m ->
+        val num = m.groupValues[1].trim()
+        val den = m.groupValues[2].trim()
+        if (num.length <= 4 && den.length <= 4 && !num.contains(' ') && !den.contains(' ')) {
+            "$num/$den"
+        } else {
+            "($num)/($den)"
+        }
+    }
+    out = latexSqrtRe.replace(out, "√($1)")
+    out = latexDotsRe.replace(out, "...")
+    out = out
+        .replace("\\times", "×")
+        .replace("\\cdot", "·")
+        .replace("\\div", "÷")
+        .replace("\\leq", "≤")
+        .replace("\\le", "≤")
+        .replace("\\geq", "≥")
+        .replace("\\ge", "≥")
+        .replace("\\neq", "≠")
+        .replace("\\approx", "≈")
+        .replace("\\pm", "±")
+        .replace("\\degree", "°")
+        .replace("^\\circ", "°")
+        .replace("^{\\circ}", "°")
+        .replace("\\rightarrow", "→")
+        .replace("\\to", "→")
+        .replace("\\leftarrow", "←")
+        .replace("\\pi", "π")
+        .replace("\\alpha", "α")
+        .replace("\\beta", "β")
+        .replace("\\theta", "θ")
+        .replace("^{2}", "²")
+        .replace("^2", "²")
+        .replace("^{3}", "³")
+        .replace("^3", "³")
+    out = mathBlockDelimiterRe.replace(out) { m -> m.groupValues[1].trim() }
+    out = mathInlineDelimiterRe.replace(out) { m ->
+        val inner = m.groupValues[1]
+        if (mathOperatorHintRe.containsMatchIn(inner)) inner.trim() else m.value
+    }
+    return out
+}
+
 fun normalizeMarkdownContent(rawInput: String): String {
     if (rawInput.isBlank()) return rawInput
-    var text = rawInput.replace("\r\n", "\n")
+    var text = normalizeAiTypographyAndMath(rawInput).replace("\r\n", "\n")
 
     val siblingJsonLeakRe = Regex(
         pattern = """(?:(?:^|\n)\s*["'],\s*(?:\n\s*)+|\n\s*[•*\-]?\s*)"(?:glossary|soal_essay|soal_pilihan_ganda|soal_pg|questions|quiz|exercises|practice_questions|rubric|tasks)"\s*:\s*(?:\[|\{|")[\s\S]*$|(?:^|\n)\s*["'],\s*\n+\s*"[a-zA-Z_][a-zA-Z0-9_]*"\s*:\s*(?:\[|\{|")[\s\S]*$""",
@@ -638,6 +803,9 @@ fun normalizeMarkdownContent(rawInput: String): String {
                 "${l.trimEnd()}**"
             }
         }
+        if (!l.trimStart().startsWith("|")) {
+            l = l.replace(Regex("""\s*<br\s*/?>\s*""", RegexOption.IGNORE_CASE), "\n")
+        }
         l
     }
 }
@@ -655,7 +823,9 @@ private fun splitTableCells(line: String): List<String> {
     var trimmed = line.trim()
     if (trimmed.startsWith('|')) trimmed = trimmed.substring(1)
     if (trimmed.endsWith('|')) trimmed = trimmed.substring(0, trimmed.length - 1)
-    return trimmed.split('|').map { it.trim() }
+    return trimmed.split('|').map {
+        it.trim().replace(Regex("""\s*<br\s*/?>\s*""", RegexOption.IGNORE_CASE), "\n")
+    }
 }
 
 private fun parseTableSeparatorRow(line: String): List<TextAlign>? {

@@ -5,6 +5,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,12 +65,12 @@ fun TeacherAnalyticsHubScreen(
     }
 
     Scaffold(
-        containerColor = if (isDark) Color(0xFF09090B) else Color(0xFFF8FAFC),
+        containerColor = CosmicBlack,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             ExecutiveTopBar(
-                title = if (isPrincipal) "Analisis & Supervisi Sekolah" else "Teacher Analytics & Supervisi",
+                title = if (isPrincipal) "Analisis & Supervisi Sekolah" else "Analisis & Supervisi Siswa",
                 subtitle = if (isPrincipal) "Monitoring Literasi & Early Warning Seluruh Kelas" else "Monitoring Literasi & Early Warning Siswa",
                 onBack = onBack,
             )
@@ -80,7 +81,7 @@ fun TeacherAnalyticsHubScreen(
                 .fillMaxSize()
                 .padding(top = padding.calculateTopPadding())
         ) {
-            // ── TOP SEGMENTED SWITCHER BAR (MINIMALIST, ZERO EMOJI, ZERO GRADIENT) ──
+            // ── TOP EDITORIAL UNDERLINE TABS ────────────────────────────────
             SegmentedHubTabs(
                 selectedTab = selectedTab,
                 atRiskCount = atRiskState.stats.total,
@@ -129,44 +130,39 @@ private fun SegmentedHubTabs(
     isDark: Boolean,
     onSelectTab: (Int) -> Unit,
 ) {
-    val barBg = if (isDark) Color(0xFF1B1B1E) else Color(0xFFF1F5F9)
-    val barBorder = if (isDark) Color(0xFF2E2E32) else Color(0xFFE2E8F0)
+    val dividerColor = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
 
-    Surface(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(14.dp),
-        color = barBg,
-        border = BorderStroke(1.dp, barBorder)
+            .background(CosmicBlack)
+            .padding(horizontal = 16.dp),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            // Tab 0: Literasi & Bacaan (Zero Emoji)
             HubTabItem(
                 title = "Literasi & Bacaan",
                 icon = Icons.AutoMirrored.Filled.MenuBook,
                 isSelected = selectedTab == 0,
                 isDark = isDark,
                 onClick = { onSelectTab(0) },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             )
 
-            // Tab 1: Early Warning (Zero Emoji)
             HubTabItem(
-                title = "Early Warning",
+                title = "Perlu Perhatian",
                 icon = Icons.Default.Warning,
                 badgeCount = atRiskCount,
                 isSelected = selectedTab == 1,
                 isDark = isDark,
                 onClick = { onSelectTab(1) },
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             )
         }
+        HorizontalDivider(color = dividerColor, thickness = 0.8.dp)
+        Spacer(Modifier.height(6.dp))
     }
 }
 
@@ -180,69 +176,67 @@ private fun HubTabItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val tabActiveBg = if (isDark) Color(0xFF27272A) else Color.White
-    val tabBorderColor = if (isDark) Color(0xFF3F3F46) else Color(0xFFCBD5E1)
-    val textPrimary = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
     val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
-    val emeraldAccent = if (isDark) Color(0xFF10B981) else Color(0xFF059669)
-
-    val bgColor by animateColorAsState(
-        targetValue = if (isSelected) tabActiveBg else Color.Transparent,
-        label = "TabBg"
+    val emeraldAccent = TeacherNeon
+    val activeAccent = if (title.contains("Perhatian", ignoreCase = true) && (badgeCount ?: 0) > 0) {
+        NeonError
+    } else {
+        emeraldAccent
+    }
+    val indicatorColor by animateColorAsState(
+        targetValue = if (isSelected) activeAccent else Color.Transparent,
+        label = "HubTabIndicator",
     )
 
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(10.dp),
-        color = bgColor,
-        shadowElevation = 0.dp,
-        tonalElevation = 0.dp,
-        border = if (isSelected) {
-            BorderStroke(1.dp, tabBorderColor)
-        } else null,
+    Column(
         modifier = modifier
+            .clickable(onClick = onClick)
+            .padding(top = 10.dp, bottom = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(
-            modifier = Modifier.padding(vertical = 8.dp, horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
+            horizontalArrangement = Arrangement.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (isSelected) {
-                    if (title.contains("Early", ignoreCase = true) && (badgeCount ?: 0) > 0) Color(0xFFEF4444) else emeraldAccent
-                } else textSecondary,
-                modifier = Modifier.size(16.dp)
+                tint = if (isSelected) activeAccent else textSecondary,
+                modifier = Modifier.size(15.dp),
             )
-
             Spacer(Modifier.width(6.dp))
-
             Text(
                 text = title,
-                fontSize = 12.sp,
-                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (isSelected) textPrimary else textSecondary,
+                fontSize = 13.sp,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                color = if (isSelected) activeAccent else textSecondary,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
-
             if (badgeCount != null && badgeCount > 0) {
                 Spacer(Modifier.width(6.dp))
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFFEF4444))
-                        .padding(horizontal = 6.dp, vertical = 1.dp)
+                        .background(NeonError)
+                        .padding(horizontal = 6.dp, vertical = 1.dp),
                 ) {
                     Text(
                         text = badgeCount.toString(),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = Color.White,
                     )
                 }
             }
         }
+        Spacer(Modifier.height(8.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.55f)
+                .height(2.5.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(indicatorColor),
+        )
     }
 }

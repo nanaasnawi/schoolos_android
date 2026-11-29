@@ -33,10 +33,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -232,9 +235,9 @@ fun LearningMaterialListScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
-                            .background(innerCardBg)
+                            .background(if (isDark) Color(0xFF141417) else Color.White)
                             .border(1.dp, innerCardBorder, RoundedCornerShape(16.dp))
-                            .padding(horizontal = 14.dp, vertical = 11.dp)
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Search, null, tint = textTertiary, modifier = Modifier.size(20.dp))
@@ -247,7 +250,7 @@ fun LearningMaterialListScreen(
                                 singleLine = true,
                                 decorationBox = { innerTextField ->
                                     if (state.searchQuery.isEmpty()) {
-                                        Text("Cari judul materi, bab, topik...", color = textTertiary, fontSize = 13.sp)
+                                        Text("Cari judul materi, bab, topik...", color = textTertiary, fontSize = 13.5.sp)
                                     }
                                     innerTextField()
                                 }
@@ -279,8 +282,38 @@ fun LearningMaterialListScreen(
                         pendingCount = state.pendingCount,
                         completedCount = state.totalCompleted,
                         scheduledCount = state.scheduledCount,
-                        isTeacher = isTeacher
+                        isTeacher = isTeacher,
+                        availableSubjects = state.availableSubjects,
+                        selectedSubjectChip = state.selectedSubjectChip,
+                        onSubjectChipSelected = { viewModel.onSubjectChipSelected(it) },
                     )
+                }
+
+                // ── SECTION HEADER ───────────────────────────────────────────────
+                if (!state.isLoading && materials.isNotEmpty()) {
+                    item {
+                        val headerTextSecondary = if (isDark) Color(0xFFA1A1AA) else Color(0xFF64748B)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 2.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = if (isTeacher) "Daftar Modul Ajar" else "Jelajahi Materi",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = textPrimary,
+                            )
+                            Text(
+                                text = "${materials.size} Materi",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = headerTextSecondary,
+                            )
+                        }
+                    }
                 }
 
                 // ── SKELETON SHIMMER LOADING STATE ───────────────────────────────
@@ -333,37 +366,48 @@ private fun LearningMaterialShimmerItem(modifier: Modifier = Modifier) {
     val cardBg = if (isDark) Color(0xFF111113) else Color.White
     val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
 
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp)),
-        shape = RoundedCornerShape(22.dp),
-        color = cardBg,
-        border = BorderStroke(1.dp, cardBorder),
-        shadowElevation = 0.dp
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                ShimmerBox(modifier = Modifier.width(64.dp).height(16.dp), shape = RoundedCornerShape(6.dp))
-                ShimmerBox(modifier = Modifier.width(52.dp).height(16.dp), shape = RoundedCornerShape(6.dp))
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top
-            ) {
-                ShimmerBox(modifier = Modifier.size(40.dp), shape = RoundedCornerShape(12.dp))
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    ShimmerBox(modifier = Modifier.fillMaxWidth(0.72f).height(15.dp), shape = RoundedCornerShape(4.dp))
-                    Spacer(Modifier.height(6.dp))
-                    ShimmerBox(modifier = Modifier.fillMaxWidth(0.48f).height(12.dp), shape = RoundedCornerShape(4.dp))
-                    Spacer(Modifier.height(6.dp))
-                    ShimmerBox(modifier = Modifier.fillMaxWidth(0.30f).height(10.dp), shape = RoundedCornerShape(4.dp))
+    ShimmerScope {
+        Surface(
+            modifier = modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp)),
+            shape = RoundedCornerShape(22.dp),
+            color = cardBg,
+            border = BorderStroke(1.dp, cardBorder),
+            shadowElevation = 0.dp
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ShimmerBox(modifier = Modifier.width(86.dp).height(18.dp), shape = RoundedCornerShape(7.dp))
+                    ShimmerBox(modifier = Modifier.width(58.dp).height(18.dp), shape = RoundedCornerShape(7.dp))
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ShimmerBox(modifier = Modifier.width(112.dp).height(76.dp), shape = RoundedCornerShape(12.dp))
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        ShimmerBox(modifier = Modifier.fillMaxWidth(0.88f).height(15.dp), shape = RoundedCornerShape(4.dp))
+                        Spacer(Modifier.height(6.dp))
+                        ShimmerBox(modifier = Modifier.fillMaxWidth(0.65f).height(15.dp), shape = RoundedCornerShape(4.dp))
+                        Spacer(Modifier.height(8.dp))
+                        ShimmerBox(modifier = Modifier.fillMaxWidth(0.45f).height(11.dp), shape = RoundedCornerShape(4.dp))
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ShimmerBox(modifier = Modifier.width(116.dp).height(12.dp), shape = RoundedCornerShape(4.dp))
+                    ShimmerBox(modifier = Modifier.width(92.dp).height(26.dp), shape = RoundedCornerShape(10.dp))
                 }
             }
         }
@@ -383,19 +427,16 @@ private fun StudentMaterialHeroBanner(
     val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
     val textPrimary = if (isDark) Color(0xFFF4F4F5) else Color(0xFF0F172A)
     val textSecondary = if (isDark) Color(0xFFA1A1AA) else Color(0xFF64748B)
-    val textTertiary = if (isDark) Color(0xFF71717A) else Color(0xFF94A3B8)
-    val innerCardBg = if (isDark) Color(0xFF161618) else Color(0xFFF8FAFC)
-    val innerCardBorder = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
-    val studentAccentColor = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+    val studentAccentColor = if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
     val successColor = if (isDark) Color(0xFF10B981) else Color(0xFF16A34A)
 
     val progressFraction = if (totalMaterials > 0) completedCount.toFloat() / totalMaterials.toFloat() else 0f
-    val animatedProgress by animateFloatAsState(targetValue = progressFraction, label = "materialProgress")
+    val animatedProgress by animateFloatAsState(targetValue = progressFraction.coerceIn(0f, 1f), label = "materialProgress")
     val completionPercent = (progressFraction * 100).toInt()
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(20.dp),
         color = cardBg,
         border = BorderStroke(1.dp, cardBorder),
         shadowElevation = 0.dp
@@ -404,141 +445,73 @@ private fun StudentMaterialHeroBanner(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Top Tag Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (isDark) Color(0xFF1E293B) else Color(0xFFE0F2FE),
-                    border = BorderStroke(1.dp, if (isDark) Color(0xFF334155) else Color(0xFFBAE6FD))
-                ) {
-                    Text(
-                        text = "MODUL BELAJAR",
-                        color = studentAccentColor,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = innerCardBg,
-                    border = BorderStroke(1.dp, innerCardBorder)
-                ) {
-                    Text(
-                        text = "$completionPercent% Selesai",
-                        color = if (completionPercent >= 100) successColor else textSecondary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
-            }
-
-            // Title & Subtitle with Outline Book Icon
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (isDark) Color(0xFF1E293B) else Color(0xFFE0F2FE))
-                        .border(1.dp, if (isDark) Color(0xFF334155) else Color(0xFFBAE6FD), RoundedCornerShape(10.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(id = CoreR.drawable.ic_modern_book),
-                        contentDescription = null,
-                        tint = studentAccentColor,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(1.dp)
-                ) {
-                    Text(
-                        text = "Bahan Bacaan & Materi",
-                        fontSize = 15.sp,
-                        lineHeight = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = textPrimary,
-                        letterSpacing = (-0.2).sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "Pelajari modul mandiri dan video pembelajaran.",
-                        fontSize = 11.sp,
-                        color = textSecondary,
-                        lineHeight = 14.sp
-                    )
-                }
-            }
-
-            // Quick Stats Cards Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                StatMiniCard(
-                    title = "Total",
-                    value = "$totalMaterials",
-                    cardBg = innerCardBg,
-                    cardBorder = innerCardBorder,
-                    textPrimary = textPrimary,
-                    textSecondary = textSecondary,
+                Text(
+                    text = "Bahan Bacaan & Materi",
+                    fontSize = 15.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                StatMiniCard(
-                    title = "Selesai",
-                    value = "$completedCount",
-                    cardBg = innerCardBg,
-                    cardBorder = innerCardBorder,
-                    textPrimary = textPrimary,
-                    textSecondary = textSecondary,
-                    modifier = Modifier.weight(1f)
-                )
-                StatMiniCard(
-                    title = "Belum",
-                    value = "$pendingCount",
-                    cardBg = innerCardBg,
-                    cardBorder = innerCardBorder,
-                    textPrimary = textPrimary,
-                    textSecondary = textSecondary,
-                    modifier = Modifier.weight(1f)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "$completionPercent% Selesai",
+                    color = successColor,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
 
-            // Progress Bar
+            Text(
+                text = buildAnnotatedString {
+                    withStyle(SpanStyle(color = studentAccentColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)) {
+                        append("$completedCount dari $totalMaterials")
+                    }
+                    withStyle(SpanStyle(color = textSecondary, fontWeight = FontWeight.Normal, fontSize = 13.5.sp)) {
+                        append(" materi selesai")
+                    }
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(3.dp))
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(999.dp))
                     .background(if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0))
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(animatedProgress)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(3.dp))
+                        .clip(RoundedCornerShape(999.dp))
                         .background(if (completionPercent >= 100) successColor else studentAccentColor)
                 )
             }
+
+            Text(
+                text = if (pendingCount > 0) {
+                    "$pendingCount materi belum selesai · Belajar sesuai ritmemu"
+                } else if (totalMaterials > 0) {
+                    "Semua materi selesai · Belajar sesuai ritmemu"
+                } else {
+                    "Belum ada modul diterbitkan · Pantau secara berkala"
+                },
+                fontSize = 12.sp,
+                color = textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -737,14 +710,19 @@ private fun MaterialCategoryTabs(
     completedCount: Int = 0,
     scheduledCount: Int = 0,
     isTeacher: Boolean,
+    availableSubjects: List<String> = emptyList(),
+    selectedSubjectChip: String? = null,
+    onSubjectChipSelected: (String?) -> Unit = {},
 ) {
     val isDark = LocalIsDarkTheme.current
     val textSecondary = if (isDark) Color(0xFFA1A1AA) else Color(0xFF64748B)
     val accentColor = if (isTeacher) {
         if (isDark) Color(0xFF10B981) else Color(0xFF059669)
     } else {
-        if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+        if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
     }
+
+    var filterSheetVisible by remember { mutableStateOf(false) }
 
     data class TabDef(val id: String, val label: String, val count: Int)
 
@@ -762,84 +740,114 @@ private fun MaterialCategoryTabs(
             TabDef("Semua", "Semua", totalCount),
             TabDef("Buku & PDF", "Buku & PDF", bookPdfCount),
             TabDef("Video", "Video", videoCount),
-            TabDef("Infografis", "Infografis", infographicCount),
             TabDef("Artikel", "Artikel", articleCount),
+            TabDef("Infografis", "Infografis", infographicCount),
             TabDef("Belum Selesai", "Belum", pendingCount),
             TabDef("Selesai", "Selesai", completedCount),
         )
     }
 
-    LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth()
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(tabs) { tab ->
-            val isSelected = tab.id == selectedCategory
-
-            val chipBg = when {
-                isSelected -> accentColor.copy(alpha = if (isDark) 0.16f else 0.10f)
-                else -> if (isDark) Color(0xFF141417) else Color.White
-            }
-            val chipBorder = when {
-                isSelected -> accentColor.copy(alpha = if (isDark) 0.55f else 0.45f)
-                else -> if (isDark) Color(0xFF232326) else Color(0xFFE2E8F0)
-            }
-            val chipTextColor = when {
-                isSelected -> accentColor
-                else -> textSecondary
-            }
-            val badgeBg = when {
-                isSelected -> accentColor.copy(alpha = if (isDark) 0.24f else 0.16f)
-                else -> if (isDark) Color(0xFF1F1F23) else Color(0xFFF1F5F9)
-            }
-            val badgeTextColor = when {
-                isSelected -> accentColor
-                else -> textSecondary
-            }
-
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(chipBg)
-                    .border(1.dp, chipBorder, RoundedCornerShape(12.dp))
-                    .clickable { onSelect(tab.id) }
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = tab.label,
-                        color = chipTextColor,
-                        fontSize = 13.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                    if (tab.count > 0) {
-                        Spacer(Modifier.width(6.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(badgeBg)
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                items(tabs) { tab ->
+                    val isSelected = tab.id == selectedCategory
+
+                    val chipBg = when {
+                        isSelected -> accentColor
+                        else -> if (isDark) Color(0xFF141417) else Color.White
+                    }
+                    val chipBorder = when {
+                        isSelected -> accentColor
+                        else -> if (isDark) Color(0xFF232326) else Color(0xFFE2E8F0)
+                    }
+                    val chipTextColor = when {
+                        isSelected -> Color.White
+                        else -> textPrimaryFallback(isDark)
+                    }
+                    val badgeTextColor = when {
+                        isSelected -> Color.White.copy(alpha = 0.88f)
+                        else -> textSecondary
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(chipBg)
+                            .border(1.dp, chipBorder, RoundedCornerShape(12.dp))
+                            .clickable { onSelect(tab.id) }
+                            .padding(horizontal = 14.dp, vertical = 9.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
                         ) {
                             Text(
-                                text = "${tab.count}",
-                                color = badgeTextColor,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
+                                text = tab.label,
+                                color = chipTextColor,
+                                fontSize = 13.sp,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                 maxLines = 1,
                                 softWrap = false
                             )
+                            if (tab.count > 0 || tab.id == "Semua") {
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "${tab.count}",
+                                    color = badgeTextColor,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                     }
                 }
             }
+
+            if (availableSubjects.isNotEmpty() || selectedSubjectChip != null) {
+                FilterTuneIconButton(
+                    hasActiveFilter = !selectedSubjectChip.isNullOrBlank(),
+                    accentColor = accentColor,
+                    onClick = { filterSheetVisible = true },
+                )
+            }
         }
+
+        ActiveSubjectFilterBanner(
+            selectedSubject = selectedSubjectChip,
+            accentColor = accentColor,
+            onClear = { onSubjectChipSelected(null) },
+        )
     }
+
+    SubjectFilterBottomSheet(
+        visible = filterSheetVisible,
+        subjects = availableSubjects,
+        selectedSubject = selectedSubjectChip,
+        accentColor = accentColor,
+        title = "Filter Mata Pelajaran",
+        subtitle = "Saring modul pembelajaran berdasarkan mata pelajaran",
+        onSelectSubject = onSubjectChipSelected,
+        onDismiss = { filterSheetVisible = false },
+    )
 }
+
+private fun textPrimaryFallback(isDark: Boolean): Color =
+    if (isDark) Color(0xFFE4E4E7) else Color(0xFF334155)
 
 // ── MODERN MATERIAL CARD (22.dp ROUNDED, ADAPTIVE) ───────────────────────────
 
@@ -857,8 +865,10 @@ private fun ModernMaterialCard(
     val textTertiary = if (isDark) Color(0xFF71717A) else Color(0xFF94A3B8)
     val innerCardBg = if (isDark) Color(0xFF161618) else Color(0xFFF8FAFC)
     val innerCardBorder = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
-    val studentAccentColor = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+    val studentAccentColor = if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
+    val teacherAccentColor = if (isDark) Color(0xFF10B981) else Color(0xFF059669)
     val successColor = if (isDark) Color(0xFF10B981) else Color(0xFF16A34A)
+    val accent = if (isTeacher) teacherAccentColor else studentAccentColor
 
     val isLibraryBook = item.startPage != null
     val isVideo = item.type.equals("VIDEO", ignoreCase = true) ||
@@ -867,12 +877,36 @@ private fun ModernMaterialCard(
         item.mediaUrl?.endsWith(".mp4", ignoreCase = true) == true ||
         item.title.contains("video", ignoreCase = true)
 
+    val statusText = when {
+        isTeacher && item.isScheduled -> "Terjadwal (Draft)"
+        isTeacher -> "Aktif"
+        item.isCompleted -> "Selesai"
+        else -> "Belum Selesai"
+    }
+    val statusColor = when {
+        isTeacher && item.isScheduled -> NeonWarning
+        isTeacher -> successColor
+        item.isCompleted -> successColor
+        else -> textSecondary
+    }
+
+    val ctaBg = when {
+        isTeacher -> if (isDark) teacherAccentColor.copy(alpha = 0.16f) else Color(0xFFDCFCE7)
+        item.isCompleted -> if (isDark) successColor.copy(alpha = 0.16f) else Color(0xFFDCFCE7)
+        else -> if (isDark) studentAccentColor.copy(alpha = 0.16f) else Color(0xFFE0F2FE)
+    }
+    val ctaTextColor = when {
+        isTeacher -> teacherAccentColor
+        item.isCompleted -> successColor
+        else -> studentAccentColor
+    }
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cardBg,
         border = BorderStroke(
             width = if (item.isCompleted) 1.5.dp else 1.dp,
@@ -881,143 +915,67 @@ private fun ModernMaterialCard(
         shadowElevation = 0.dp
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            // ── TOP ROW: SUBJECT TAG & STATUS BADGE ──────────────────────────
+            // ── TOP ROW: SUBJECT LABEL & STATUS ──────────────────────────────
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (isDark) Color(0xFF1E293B) else Color(0xFFE0F2FE),
-                    border = BorderStroke(1.dp, if (isDark) Color(0xFF334155) else Color(0xFFBAE6FD)),
-                    modifier = Modifier.weight(1f, fill = false)
-                ) {
-                    Text(
-                        text = item.subject.uppercase(),
-                        color = studentAccentColor,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
+                Text(
+                    text = item.subject.uppercase(),
+                    color = studentAccentColor,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.4.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
 
                 Spacer(Modifier.width(8.dp))
 
-                // Status Badge
-                if (isTeacher) {
-                    if (item.isScheduled) {
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = if (isDark) NeonWarning.copy(alpha = 0.15f) else Color(0xFFFFFBEB),
-                            border = BorderStroke(1.dp, if (isDark) NeonWarning.copy(alpha = 0.4f) else Color(0xFFFDE68A))
-                        ) {
-                            Text(
-                                text = "Terjadwal (Draft)",
-                                color = if (isDark) NeonWarning else Color(0xFFB45309),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                            )
-                        }
-                    } else {
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = if (isDark) successColor.copy(alpha = 0.12f) else Color(0xFFDCFCE7),
-                            border = BorderStroke(1.dp, if (isDark) successColor.copy(alpha = 0.35f) else Color(0xFF86EFAC))
-                        ) {
-                            Text(
-                                text = "Aktif",
-                                color = if (isDark) successColor else Color(0xFF15803D),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
-                } else if (item.isCompleted) {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = if (isDark) successColor.copy(alpha = 0.12f) else Color(0xFFDCFCE7),
-                        border = BorderStroke(1.dp, if (isDark) successColor.copy(alpha = 0.35f) else Color(0xFF86EFAC))
-                    ) {
-                        Text(
-                            text = "Selesai",
-                            color = if (isDark) successColor else Color(0xFF15803D),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                        )
-                    }
-                } else {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = innerCardBg,
-                        border = BorderStroke(1.dp, innerCardBorder)
-                    ) {
-                        Text(
-                            text = "Belum Selesai",
-                            color = textTertiary,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                        )
-                    }
-                }
+                Text(
+                    text = statusText,
+                    color = statusColor,
+                    fontSize = 11.5.sp,
+                    fontWeight = if (item.isCompleted || isTeacher) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
 
-            // ── MAIN ROW: OUTLINE ICON + TITLE & METADATA ────────────────────
+            // ── MAIN ROW: 112x76dp LANDSCAPE THUMBNAIL + TITLE & META ───────
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(innerCardBg)
-                        .border(1.dp, innerCardBorder, RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(
-                            id = if (isVideo) CoreR.drawable.ic_modern_video else CoreR.drawable.ic_modern_book
-                        ),
-                        contentDescription = null,
-                        tint = if (item.isCompleted) successColor else studentAccentColor,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
+                ModuleThumbnailBox(
+                    thumbnailUrl = item.thumbnailUrl,
+                    fallbackIconRes = if (isVideo) CoreR.drawable.ic_modern_video else CoreR.drawable.ic_modern_book,
+                    accentColor = if (item.isCompleted) successColor else accent,
+                    width = 112.dp,
+                    height = 76.dp,
+                    cornerRadius = 12.dp,
+                    showVideoPlayOverlay = isVideo,
+                )
 
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(14.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = item.title,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
+                        fontSize = 14.5.sp,
                         color = textPrimary,
-                        lineHeight = 20.sp,
-                        maxLines = 2,
+                        lineHeight = 19.sp,
+                        maxLines = 3,
                         overflow = TextOverflow.Ellipsis
                     )
 
-                    // Library Book Page Range Pill
                     if (item.startPage != null && item.endPage != null) {
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(5.dp))
                         Surface(
                             shape = RoundedCornerShape(6.dp),
                             color = innerCardBg,
@@ -1033,151 +991,104 @@ private fun ModernMaterialCard(
                         }
                     }
 
-                    // Teacher & Class Info Row
                     val teacher = item.teacherName?.takeIf { it.isNotBlank() }
-                    val rombel = item.className?.takeIf { it.isNotBlank() }
+                    val rombel = item.className?.takeIf { it.isNotBlank() }?.let { raw ->
+                        if (raw.startsWith("Kelas ", ignoreCase = true)) raw else "Kelas $raw"
+                    }
                     if (teacher != null || rombel != null) {
-                        Spacer(Modifier.height(3.dp))
+                        Spacer(Modifier.height(5.dp))
                         Text(
-                            text = listOfNotNull(
-                                teacher,
-                                rombel?.let { "Kelas $it" }
-                            ).joinToString(" • "),
+                            text = listOfNotNull(teacher, rombel).joinToString(" · "),
                             color = textSecondary,
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Normal,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
 
-                    val targetDate = if (item.isScheduled) item.releaseAt ?: item.createdAt else item.createdAt
-                    if (!targetDate.isNullOrBlank()) {
-                        Spacer(Modifier.height(4.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(id = CoreR.drawable.ic_modern_clock),
-                                contentDescription = null,
-                                tint = if (item.isScheduled) NeonWarning else textTertiary,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Text(
-                                text = if (item.isScheduled) {
-                                    "Tayang: ${formatPublishTimestamp(targetDate)}"
-                                } else {
-                                    "Diterbitkan: ${formatPublishTimestamp(targetDate)}"
-                                },
-                                color = if (item.isScheduled) NeonWarning else textTertiary,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Normal,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                    val targetDate = if (item.isScheduled) {
+                        item.releaseAt ?: item.createdAt
+                    } else {
+                        item.releaseAt?.takeIf { it.isNotBlank() } ?: item.createdAt
                     }
-                }
-            }
-
-            // Description / Excerpt
-            val descExcerpt = item.description?.replace(" • ", " - ")
-            if (!descExcerpt.isNullOrBlank() && !descExcerpt.startsWith("Materi Bacaan Buku (Halaman")) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = descExcerpt,
-                    color = textSecondary,
-                    fontSize = 11.5.sp,
-                    lineHeight = 16.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            // ── BOTTOM META ROW: FORMAT CHIP + TIME + ACTION BUTTON ─────────
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(innerCardBg)
-                    .border(1.dp, innerCardBorder, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f, fill = false)
-                ) {
-                    Text(
-                        text = when {
-                            isVideo -> "Video Pelajaran"
-                            item.type == "ARTICLE" -> "Artikel Naskah"
-                            item.type == "INFOGRAPHIC" || item.type == "IMAGE" -> "Infografis Digital"
-                            isLibraryBook -> "Buku SIBI (Hal. ${item.startPage ?: 1} — ${item.endPage ?: ""})"
-                            else -> "Buku / PDF"
-                        },
-                        color = textSecondary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-
-                    Text(
-                        text = "•",
-                        color = textTertiary,
-                        fontSize = 11.sp,
-                    )
-
-                    Text(
-                        text = if (isVideo) "${item.readTimeMinutes} mnt tonton" else "${item.readTimeMinutes} mnt baca",
-                        color = textTertiary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Normal,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-
-                    if (isTeacher && item.completedCount >= 0) {
+                    if (!targetDate.isNullOrBlank()) {
+                        Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "•",
-                            color = textTertiary,
+                            text = if (item.isScheduled) {
+                                "Tayang: ${formatPublishTimestamp(targetDate)}"
+                            } else {
+                                "Rilis: ${formatPublishTimestamp(targetDate)}"
+                            },
+                            color = if (item.isScheduled) NeonWarning else textTertiary,
                             fontSize = 11.sp,
-                        )
-                        Text(
-                            text = "${item.completedCount} selesai",
-                            color = TeacherNeon,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Normal,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
-
-                Icon(
-                    painter = painterResource(id = CoreR.drawable.ic_modern_chevron_right),
-                    contentDescription = "Buka",
-                    tint = textSecondary,
-                    modifier = Modifier.size(12.dp)
-                )
             }
 
-            // Bottom completion bar
-            if (item.isCompleted) {
-                Spacer(Modifier.height(8.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(1.5.dp))
-                        .background(successColor)
-                )
+            Spacer(Modifier.height(12.dp))
+
+            // ── BOTTOM ROW: FORMAT & DURATION LEFT, CTA PILL BUTTON RIGHT ────
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = when {
+                            isVideo -> "Video Pelajaran"
+                            item.type == "ARTICLE" -> "Artikel Naskah"
+                            item.type == "INFOGRAPHIC" || item.type == "IMAGE" -> "Infografis Digital"
+                            isLibraryBook -> "Buku SIBI (${item.startPage ?: 1}–${item.endPage ?: ""})"
+                            else -> "Buku & PDF"
+                        },
+                        color = textPrimary,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    Spacer(Modifier.height(2.dp))
+
+                    val durationLabel = if (isVideo) "${item.readTimeMinutes} mnt tonton" else "${item.readTimeMinutes} mnt baca"
+                    val teacherStat = if (isTeacher && item.completedCount >= 0) " · ${item.completedCount} selesai" else ""
+                    Text(
+                        text = "$durationLabel$teacherStat",
+                        color = textSecondary,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Normal,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Spacer(Modifier.width(10.dp))
+
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = ctaBg,
+                    shadowElevation = 0.dp
+                ) {
+                    Text(
+                        text = when {
+                            isTeacher -> "Kelola materi →"
+                            item.isCompleted -> "Baca lagi →"
+                            else -> "Mulai belajar →"
+                        },
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = ctaTextColor,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
+                    )
+                }
             }
         }
     }

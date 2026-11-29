@@ -106,7 +106,7 @@ private fun StudentAgendaEmptyCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 8.dp, bottom = 24.dp),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cardBg,
         border = BorderStroke(1.dp, cardBorder),
         shadowElevation = 0.dp,
@@ -181,7 +181,7 @@ private fun StudentTimelineItem(
     val textTertiary = if (isDark) Color(0xFF71717A) else Color(0xFF94A3B8)
     val innerCardBg = if (isDark) Color(0xFF161618) else Color(0xFFF8FAFC)
     val innerCardBorder = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
-    val studentNameColor = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+    val studentNameColor = accentColor
     val successColor = if (isDark) Color(0xFF10B981) else Color(0xFF16A34A)
     val primaryBlue = studentNameColor
 
@@ -302,9 +302,9 @@ private fun StudentTimelineItem(
             modifier = Modifier
                 .weight(1f)
                 .padding(bottom = 12.dp)
-                .clip(RoundedCornerShape(22.dp))
+                .clip(RoundedCornerShape(18.dp))
                 .clickable(onClick = onClick),
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(18.dp),
             color = cardBg,
             border = BorderStroke(
                 width = if (isActive) 1.5.dp else 1.dp,

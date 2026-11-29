@@ -34,13 +34,13 @@ val NeonBlueLight = BaseNeonBlueLight
 val NeonBlueDark = BaseNeonBlueDark
 val NeonBlueBg = BaseNeonBlueBg
 
-// Role subtle accents
-val StudentPrimary = Color(0xFF6366F1) // Indigo
-val StudentLight = Color(0xFF818CF8)
+// Role subtle accents (Student uses Home signature System Blue)
+val StudentPrimary = Color(0xFF2563EB) // System Blue
+val StudentLight = Color(0xFF60A5FA)
 val StudentContainer: Color
-    @Composable get() = if (LocalIsDarkTheme.current) Color(0xFF1E1B4B) else Color(0xFFEEF2FF)
+    @Composable get() = if (LocalIsDarkTheme.current) Color(0xFF1A1D26) else Color(0xFFEFF6FF)
 val StudentNeon: Color
-    @Composable get() = if (LocalIsDarkTheme.current) Color(0xFF818CF8) else Color(0xFF4F46E5)
+    @Composable get() = if (LocalIsDarkTheme.current) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
 
 val TeacherPrimary = Color(0xFF10B981) // Crisp Emerald
 val TeacherLight = Color(0xFF34D399)

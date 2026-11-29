@@ -22,71 +22,7 @@ class LearningMaterialRepositoryImpl @Inject constructor(
     override suspend fun getMaterials(): Result<List<LearningMaterial>> = runCatching {
         try {
             val response = api.getMaterials()
-            val materials = response.data?.map { dto ->
-                val formatStr = (dto.format ?: dto.contentType ?: dto.materialType ?: "").uppercase()
-                val type = when (formatStr) {
-                    "VIDEO" -> MaterialType.VIDEO
-                    "PDF", "DOCUMENT" -> MaterialType.DOCUMENT
-                    "INFOGRAPHIC" -> MaterialType.INFOGRAPHIC
-                    "IMAGE" -> MaterialType.IMAGE
-                    "ARTICLE", "TEXT" -> MaterialType.ARTICLE
-                    else -> {
-                        if (dto.externalUrl?.contains("youtube") == true) MaterialType.VIDEO
-                        else if ((dto.externalUrl?.contains(".pdf", ignoreCase = true) == true || dto.storageKey?.contains(".pdf", ignoreCase = true) == true) && !dto.externalUrl.orEmpty().contains("article")) MaterialType.DOCUMENT
-                        else MaterialType.ARTICLE
-                    }
-                }
-                val parts = (dto.description ?: "").split(" • ").map { it.trim() }
-                val rawDtoSubject = dto.subjectName?.trim()?.takeIf { it.isNotBlank() && !it.equals("Umum", ignoreCase = true) }
-                val descSubject = if (parts.size > 1) {
-                    parts[0].takeIf {
-                        it.isNotBlank() &&
-                            !it.startsWith("[") &&
-                            !it.startsWith("{") &&
-                            !it.startsWith("PAKET", ignoreCase = true) &&
-                            !it.startsWith("KELAS", ignoreCase = true) &&
-                            it.length <= 60
-                    }
-                } else null
-                val subject = rawDtoSubject ?: descSubject ?: dto.subjectName?.takeIf { it.isNotBlank() } ?: "Mata Pelajaran"
-
-                val resolvedClassName = dto.className?.trim()?.takeIf { it.isNotBlank() }
-                    ?: parts.firstOrNull { it.startsWith("PAKET", ignoreCase = true) || it.startsWith("KELAS", ignoreCase = true) }
-
-                val resolvedTeacherName = dto.teacherName?.trim()?.takeIf { it.isNotBlank() && !it.equals("Guru Pengampu", ignoreCase = true) }
-                    ?: parts.getOrNull(2)?.takeIf {
-                        it.length in 3..50 &&
-                            !it.startsWith("PAKET", ignoreCase = true) &&
-                            !it.startsWith("KELAS", ignoreCase = true) &&
-                            !it.contains("\n")
-                    }
-                    ?: dto.teacherName
-
-                val rawUrl = resolveMaterialPdfCandidate(dto.externalUrl, dto.youtubeUrl, dto.storageKey)
-
-                LearningMaterial(
-                    id = dto.id,
-                    title = dto.title.ifBlank { dto.chapterTitle ?: "Modul Pembelajaran" },
-                    description = dto.description,
-                    materialType = type,
-                    contentBody = dto.description,
-                    mediaUrl = rawUrl,
-                    thumbnailUrl = dto.imagePreviewUrl ?: (if (type == MaterialType.IMAGE) rawUrl else null),
-                    subject = subject,
-                    size = dto.storageKey ?: dto.pdfFileName ?: "PDF Digital",
-                    isCompleted = dto.isCompleted ?: false,
-                    completedCount = dto.completedCount ?: 0L,
-                    teacherName = resolvedTeacherName,
-                    teacherId = dto.teacherId,
-                    className = resolvedClassName,
-                    classId = dto.classId,
-                    startPage = dto.startPage,
-                    endPage = dto.endPage,
-                    createdAt = dto.publishedAt ?: dto.createdAt,
-                    visibility = dto.visibility,
-                    releaseAt = dto.releaseAt,
-                )
-            } ?: emptyList()
+            val materials = response.data?.map { mapDtoToDomain(it) } ?: emptyList()
 
             try {
                 val now = System.currentTimeMillis()
@@ -126,6 +62,14 @@ class LearningMaterialRepositoryImpl @Inject constructor(
         val cached = materialDao.getMaterialsList()
         cached.map { entity ->
             val type = try { MaterialType.valueOf(entity.materialType) } catch (_: Exception) { MaterialType.ARTICLE }
+            val fallbackThumb = entity.thumbnailUrl?.takeIf { it.isNotBlank() }
+                ?: run {
+                    val ytId = if (type == MaterialType.VIDEO) {
+                        extractYoutubeVideoId(entity.mediaUrl)
+                            ?: extractYoutubeVideoId(entity.description)
+                    } else null
+                    ytId?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" }
+                }
             LearningMaterial(
                 id = entity.id,
                 title = entity.title,
@@ -133,7 +77,7 @@ class LearningMaterialRepositoryImpl @Inject constructor(
                 materialType = type,
                 contentBody = entity.contentBody,
                 mediaUrl = entity.mediaUrl,
-                thumbnailUrl = entity.thumbnailUrl,
+                thumbnailUrl = fallbackThumb,
                 subject = entity.subject,
                 size = entity.size,
                 isCompleted = entity.isCompleted,
@@ -155,69 +99,7 @@ class LearningMaterialRepositoryImpl @Inject constructor(
         try {
             val response = api.getMaterial(id)
             val dto = response.data ?: throw Exception(response.error?.message ?: "Materi tidak ditemukan.")
-            val formatStr = (dto.format ?: dto.contentType ?: dto.materialType ?: "").uppercase()
-            val type = when (formatStr) {
-                "VIDEO" -> MaterialType.VIDEO
-                "PDF", "DOCUMENT" -> MaterialType.DOCUMENT
-                "INFOGRAPHIC" -> MaterialType.INFOGRAPHIC
-                "IMAGE" -> MaterialType.IMAGE
-                "ARTICLE", "TEXT" -> MaterialType.ARTICLE
-                else -> {
-                    if (dto.externalUrl?.contains("youtube") == true) MaterialType.VIDEO
-                    else if ((dto.externalUrl?.contains(".pdf", ignoreCase = true) == true || dto.storageKey?.contains(".pdf", ignoreCase = true) == true) && !dto.externalUrl.orEmpty().contains("article")) MaterialType.DOCUMENT
-                    else MaterialType.ARTICLE
-                }
-            }
-            val parts = (dto.description ?: "").split(" • ").map { it.trim() }
-            val rawDtoSubject = dto.subjectName?.trim()?.takeIf { it.isNotBlank() && !it.equals("Umum", ignoreCase = true) }
-            val descSubject = if (parts.size > 1) {
-                parts[0].takeIf {
-                    it.isNotBlank() &&
-                        !it.startsWith("[") &&
-                        !it.startsWith("{") &&
-                        !it.startsWith("PAKET", ignoreCase = true) &&
-                        !it.startsWith("KELAS", ignoreCase = true) &&
-                        it.length <= 60
-                }
-            } else null
-            val subject = rawDtoSubject ?: descSubject ?: dto.subjectName?.takeIf { it.isNotBlank() } ?: "Mata Pelajaran"
-
-            val resolvedClassName = dto.className?.trim()?.takeIf { it.isNotBlank() }
-                ?: parts.firstOrNull { it.startsWith("PAKET", ignoreCase = true) || it.startsWith("KELAS", ignoreCase = true) }
-
-            val resolvedTeacherName = dto.teacherName?.trim()?.takeIf { it.isNotBlank() && !it.equals("Guru Pengampu", ignoreCase = true) }
-                ?: parts.getOrNull(2)?.takeIf {
-                    it.length in 3..50 &&
-                        !it.startsWith("PAKET", ignoreCase = true) &&
-                        !it.startsWith("KELAS", ignoreCase = true) &&
-                        !it.contains("\n")
-                }
-                ?: dto.teacherName
-
-            val rawUrl = resolveMaterialPdfCandidate(dto.externalUrl, dto.youtubeUrl, dto.storageKey)
-
-            val domain = LearningMaterial(
-                id = dto.id,
-                title = dto.title.ifBlank { dto.chapterTitle ?: "Modul Pembelajaran" },
-                description = dto.description,
-                materialType = type,
-                contentBody = dto.description,
-                mediaUrl = rawUrl,
-                thumbnailUrl = dto.imagePreviewUrl ?: (if (type == MaterialType.IMAGE) rawUrl else null),
-                subject = subject,
-                size = dto.storageKey ?: dto.pdfFileName ?: "PDF Digital",
-                isCompleted = dto.isCompleted ?: false,
-                completedCount = dto.completedCount ?: 0L,
-                teacherName = resolvedTeacherName,
-                teacherId = dto.teacherId,
-                className = resolvedClassName,
-                classId = dto.classId,
-                startPage = dto.startPage,
-                endPage = dto.endPage,
-                createdAt = dto.publishedAt ?: dto.createdAt,
-                visibility = dto.visibility,
-                releaseAt = dto.releaseAt,
-            )
+            val domain = mapDtoToDomain(dto)
 
             materialDao.insert(
                 LearningMaterialEntity(
@@ -321,7 +203,7 @@ class LearningMaterialRepositoryImpl @Inject constructor(
             materialType = materialType,
             contentBody = contentBody ?: dto.description,
             mediaUrl = resolveMaterialMediaUrl(dto.externalUrl ?: mediaUrl),
-            thumbnailUrl = dto.imagePreviewUrl,
+            thumbnailUrl = resolveMaterialMediaUrl(dto.thumbnailUrl ?: dto.imagePreviewUrl),
             subject = subject,
             size = dto.storageKey ?: "Modul Digital",
             createdAt = dto.publishedAt ?: dto.createdAt ?: java.time.Instant.now().toString(),
@@ -456,7 +338,7 @@ class LearningMaterialRepositoryImpl @Inject constructor(
             materialType = matType,
             contentBody = dto.description,
             mediaUrl = resolveMaterialMediaUrl(dto.externalUrl),
-            thumbnailUrl = dto.imagePreviewUrl,
+            thumbnailUrl = resolveMaterialMediaUrl(dto.thumbnailUrl ?: dto.imagePreviewUrl),
             subject = dto.subjectName ?: "Materi Pelajaran",
             size = dto.storageKey ?: "Modul Digital",
             startPage = dto.startPage ?: startPage,
@@ -600,4 +482,143 @@ fun resolveMaterialMediaUrl(raw: String?): String? {
         else -> "/uploads/$trimmed"
     }
     return "https://schoolosbackend-production.up.railway.app$path"
+}
+
+private fun mapDtoToDomain(dto: com.schoolos.android.data.remote.dto.MaterialDto): LearningMaterial {
+    val formatStr = (dto.format ?: dto.contentType ?: dto.materialType ?: "").uppercase()
+    val type = when (formatStr) {
+        "VIDEO" -> MaterialType.VIDEO
+        "PDF", "DOCUMENT" -> MaterialType.DOCUMENT
+        "INFOGRAPHIC" -> MaterialType.INFOGRAPHIC
+        "IMAGE" -> MaterialType.IMAGE
+        "ARTICLE", "TEXT" -> MaterialType.ARTICLE
+        else -> {
+            if (dto.externalUrl?.contains("youtube", ignoreCase = true) == true) MaterialType.VIDEO
+            else if ((dto.externalUrl?.contains(".pdf", ignoreCase = true) == true || dto.storageKey?.contains(".pdf", ignoreCase = true) == true) && !dto.externalUrl.orEmpty().contains("article", ignoreCase = true)) MaterialType.DOCUMENT
+            else MaterialType.ARTICLE
+        }
+    }
+    val parts = (dto.description ?: "").split(" • ").map { it.trim() }
+    val rawDtoSubject = dto.subjectName?.trim()?.takeIf { it.isNotBlank() && !it.equals("Umum", ignoreCase = true) }
+    val descSubject = if (parts.size > 1) {
+        parts[0].takeIf {
+            it.isNotBlank() &&
+                !it.startsWith("[") &&
+                !it.startsWith("{") &&
+                !it.startsWith("PAKET", ignoreCase = true) &&
+                !it.startsWith("KELAS", ignoreCase = true) &&
+                it.length <= 60
+        }
+    } else null
+    val subject = rawDtoSubject ?: descSubject ?: dto.subjectName?.takeIf { it.isNotBlank() } ?: "Mata Pelajaran"
+
+    val resolvedClassName = dto.className?.trim()?.takeIf { it.isNotBlank() }
+        ?: parts.firstOrNull { it.startsWith("PAKET", ignoreCase = true) || it.startsWith("KELAS", ignoreCase = true) }
+
+    val resolvedTeacherName = dto.teacherName?.trim()?.takeIf { it.isNotBlank() && !it.equals("Guru Pengampu", ignoreCase = true) }
+        ?: parts.getOrNull(2)?.takeIf {
+            it.length in 3..50 &&
+                !it.startsWith("PAKET", ignoreCase = true) &&
+                !it.startsWith("KELAS", ignoreCase = true) &&
+                !it.contains("\n")
+        }
+        ?: dto.teacherName
+
+    val rawUrl = resolveMaterialPdfCandidate(dto.externalUrl, dto.youtubeUrl, dto.storageKey)
+    val resolvedThumb = resolveClientThumbnailUrl(dto, type, rawUrl)
+
+    return LearningMaterial(
+        id = dto.id,
+        title = dto.title.ifBlank { dto.chapterTitle ?: "Modul Pembelajaran" },
+        description = dto.description,
+        materialType = type,
+        contentBody = dto.description,
+        mediaUrl = rawUrl,
+        thumbnailUrl = resolvedThumb,
+        subject = subject,
+        size = dto.storageKey ?: dto.pdfFileName ?: "PDF Digital",
+        isCompleted = dto.isCompleted ?: false,
+        completedCount = dto.completedCount ?: 0L,
+        teacherName = resolvedTeacherName,
+        teacherId = dto.teacherId,
+        className = resolvedClassName,
+        classId = dto.classId,
+        startPage = dto.startPage,
+        endPage = dto.endPage,
+        createdAt = dto.publishedAt ?: dto.createdAt,
+        visibility = dto.visibility,
+        releaseAt = dto.releaseAt,
+    )
+}
+
+private fun resolveClientThumbnailUrl(
+    dto: com.schoolos.android.data.remote.dto.MaterialDto,
+    type: MaterialType,
+    rawUrl: String?,
+): String? {
+    val explicit = dto.thumbnailUrl?.trim()?.takeIf { it.isNotBlank() }
+        ?: dto.imagePreviewUrl?.trim()?.takeIf { it.isNotBlank() }
+    if (explicit != null) return resolveMaterialMediaUrl(explicit)
+
+    val ytCandidates = listOfNotNull(
+        dto.youtubeUrl?.trim()?.takeIf { it.isNotBlank() },
+        dto.externalUrl?.trim()?.takeIf { it.isNotBlank() },
+        dto.storageKey?.trim()?.takeIf { it.isNotBlank() },
+        rawUrl?.trim()?.takeIf { it.isNotBlank() },
+        dto.description?.trim()?.takeIf { it.isNotBlank() },
+    )
+    if (type == MaterialType.VIDEO || ytCandidates.any { it.contains("youtu", ignoreCase = true) }) {
+        val ytId = ytCandidates.firstNotNullOfOrNull { extractYoutubeVideoId(it) }
+        if (ytId != null) return "https://i.ytimg.com/vi/$ytId/hqdefault.jpg"
+    }
+
+    if (type == MaterialType.INFOGRAPHIC || type == MaterialType.IMAGE) {
+        extractInfographicCoverUrl(dto.description)?.let { return resolveMaterialMediaUrl(it) }
+        if (rawUrl != null && !rawUrl.endsWith(".pdf", ignoreCase = true)) {
+            return resolveMaterialMediaUrl(rawUrl)
+        }
+    }
+    return null
+}
+
+private fun extractYoutubeVideoId(rawUrl: String?): String? {
+    val url = rawUrl?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val normalized = url
+        .replace("%3F", "?", ignoreCase = true)
+        .replace("%26", "&", ignoreCase = true)
+        .replace("%3D", "=", ignoreCase = true)
+        .replace("%2F", "/", ignoreCase = true)
+    val patterns = listOf(
+        Regex("""(?:https?://)?(?:www\.|m\.)?youtu\.be/([A-Za-z0-9_-]{8,16})""", RegexOption.IGNORE_CASE),
+        Regex("""[?&]v=([A-Za-z0-9_-]{8,16})""", RegexOption.IGNORE_CASE),
+        Regex("""(?:youtube(?:-nocookie)?\.com|m\.youtube\.com)/(?:embed|shorts|live|v|watch)/([A-Za-z0-9_-]{8,16})""", RegexOption.IGNORE_CASE),
+    )
+    for (p in patterns) {
+        p.find(normalized)?.groupValues?.getOrNull(1)?.let { return it }
+    }
+    return null
+}
+
+private fun extractInfographicCoverUrl(description: String?): String? {
+    val trimmed = description?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val isRaster = { candidate: String ->
+        val clean = candidate.lowercase().substringBefore('?').substringBefore('#')
+        !clean.endsWith(".pdf") && !clean.endsWith(".svg") && (
+            clean.startsWith("/uploads/") ||
+                clean.startsWith("uploads/") ||
+                clean.endsWith(".png") ||
+                clean.endsWith(".jpg") ||
+                clean.endsWith(".jpeg") ||
+                clean.endsWith(".webp") ||
+                clean.endsWith(".gif")
+        )
+    }
+    if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
+        val heroKeyMatch = Regex(""""(?:hero_url|cover_url|cover_image|thumbnail_url)"\s*:\s*"([^"]+)"""").find(trimmed)
+        heroKeyMatch?.groupValues?.getOrNull(1)?.takeIf(isRaster)?.let { return it }
+        val blockMatch = Regex(""""content"\s*:\s*"([^"]*(?:/uploads/|https?://)[^"]+)"""").find(trimmed)
+        blockMatch?.groupValues?.getOrNull(1)?.takeIf(isRaster)?.let { return it }
+    }
+    val mdMatch = Regex("""!\[[^\]\n]*]\(([^)\s]+)\)""").find(trimmed)
+    return mdMatch?.groupValues?.getOrNull(1)?.takeIf(isRaster)
 }

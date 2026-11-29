@@ -63,7 +63,7 @@ fun TeacherStaffSupervisionScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     val isDark = LocalIsDarkTheme.current
-    val screenBg = if (isDark) Color(0xFF09090B) else Color(0xFFF8FAFC)
+    val screenBg = CosmicBlack
     val cardBg = if (isDark) Color(0xFF111113) else Color.White
     val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
     val innerCardBg = if (isDark) Color(0xFF161618) else Color(0xFFF8FAFC)
@@ -71,7 +71,7 @@ fun TeacherStaffSupervisionScreen(
     val textPrimary = if (isDark) Color(0xFFF4F4F5) else Color(0xFF0F172A)
     val textSecondary = if (isDark) Color(0xFFA1A1AA) else Color(0xFF64748B)
     val textTertiary = if (isDark) Color(0xFF71717A) else Color(0xFF94A3B8)
-    val accentBlue = if (isDark) NeonBlue else Color(0xFF0284C7)
+    val accentBlue = TeacherNeon
 
     LaunchedEffect(uiState.userMessage) {
         uiState.userMessage?.let { msg ->
@@ -140,35 +140,24 @@ fun TeacherStaffSupervisionScreen(
                 .fillMaxSize()
                 .padding(top = padding.calculateTopPadding())
         ) {
-            // Segmented Dual Tab Bar (Guru / Tutor vs Tendik)
-            Surface(
+            // Editorial Underline Dual Tab Bar (Guru / Tutor vs Tendik)
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                shape = RoundedCornerShape(14.dp),
-                color = innerCardBg,
-                border = BorderStroke(1.dp, innerCardBorder),
+                    .background(CosmicBlack)
+                    .padding(horizontal = 16.dp),
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     val tab0 = uiState.selectedTab == 0
-                    Box(
+                    Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (tab0) accentBlue.copy(alpha = 0.16f) else Color.Transparent)
-                            .border(
-                                width = if (tab0) 1.dp else 0.dp,
-                                color = if (tab0) accentBlue.copy(alpha = 0.45f) else Color.Transparent,
-                                shape = RoundedCornerShape(10.dp),
-                            )
                             .clickable { viewModel.selectTab(0) }
-                            .padding(vertical = 9.dp),
-                        contentAlignment = Alignment.Center,
+                            .padding(vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -177,32 +166,33 @@ fun TeacherStaffSupervisionScreen(
                             Icon(
                                 imageVector = Icons.Outlined.School,
                                 contentDescription = null,
-                                tint = if (tab0) accentBlue else textTertiary,
+                                tint = if (tab0) TeacherNeon else textTertiary,
                                 modifier = Modifier.size(15.dp),
                             )
                             Text(
                                 text = if (uiState.isPkbm) "Tutor (${overview.totalTeachers})" else "Guru (${overview.totalTeachers})",
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 fontWeight = if (tab0) FontWeight.Bold else FontWeight.Medium,
-                                color = if (tab0) accentBlue else textSecondary,
+                                color = if (tab0) TeacherNeon else textSecondary,
                             )
                         }
+                        Spacer(Modifier.height(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.55f)
+                                .height(2.5.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(if (tab0) TeacherNeon else Color.Transparent),
+                        )
                     }
 
                     val tab1 = uiState.selectedTab == 1
-                    Box(
+                    Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (tab1) TeacherNeon.copy(alpha = 0.16f) else Color.Transparent)
-                            .border(
-                                width = if (tab1) 1.dp else 0.dp,
-                                color = if (tab1) TeacherNeon.copy(alpha = 0.45f) else Color.Transparent,
-                                shape = RoundedCornerShape(10.dp),
-                            )
                             .clickable { viewModel.selectTab(1) }
-                            .padding(vertical = 9.dp),
-                        contentAlignment = Alignment.Center,
+                            .padding(vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -216,14 +206,24 @@ fun TeacherStaffSupervisionScreen(
                             )
                             Text(
                                 text = "Tendik (${overview.totalStaff})",
-                                fontSize = 12.sp,
+                                fontSize = 13.sp,
                                 fontWeight = if (tab1) FontWeight.Bold else FontWeight.Medium,
                                 color = if (tab1) TeacherNeon else textSecondary,
                             )
                         }
+                        Spacer(Modifier.height(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.55f)
+                                .height(2.5.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(if (tab1) TeacherNeon else Color.Transparent),
+                        )
                     }
                 }
+                HorizontalDivider(color = cardBorder, thickness = 0.8.dp)
             }
+            Spacer(Modifier.height(8.dp))
 
             PullRefreshContainer(
                 isRefreshing = uiState.isRefreshing,
@@ -234,22 +234,7 @@ fun TeacherStaffSupervisionScreen(
             ) {
                 when {
                     uiState.isLoading && overview.teachers.isEmpty() && overview.staff.isEmpty() -> {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                CircularProgressIndicator(color = accentBlue, strokeWidth = 3.dp)
-                                Text(
-                                    text = "Mengagregasi data GTK & kinerja mengajar...",
-                                    fontSize = 13.sp,
-                                    color = textSecondary,
-                                )
-                            }
-                        }
+                        SupervisionShimmerSkeleton()
                     }
 
                     uiState.errorMessage != null && overview.teachers.isEmpty() && overview.staff.isEmpty() -> {

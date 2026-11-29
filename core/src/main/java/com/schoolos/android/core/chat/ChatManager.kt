@@ -1254,14 +1254,28 @@ class ChatManager @Inject constructor(
                 else -> (gradeLevel ?: "Siswa")
             }
 
+            val schoolLabel = cachedAuth?.schoolName?.takeIf { it.isNotBlank() } ?: "Satuan Pendidikan Aktif"
+            val sharedKurikulumGuardrail = buildString {
+                append("[ATURAN KETAT KURIKULUM MERDEKA, PUEBI EYD V & FORMAT PDF]:\n")
+                append("- Gunakan nama resmi sistem: **LMS Akselerasi Edu** (DILARANG menulis 'SchoolOS' atau 'LMS SchoolOS').\n")
+                append("- Gunakan istilah Kurikulum Merdeka (**CP, TP, ATP, KKTP**) dan DILARANG mencampur istilah K-13 seperti KD, KD-4, atau KKM.\n")
+                if (isPkbm) {
+                    append("- Lembaga ini adalah **$schoolLabel** (PKBM Kesetaraan): setiap menyebut kelas/fase wajib cantumkan jenjang kesetaraan secara eksplisit (misal Paket A Setara SD • Kelas IV / Paket B / Paket C) serta warga belajar.\n")
+                }
+                append("- Untuk ambang ketuntasan KKTP gunakan batas tegas tanpa celah (`≥ 70` tuntas vs `< 70` EWS remedial).\n")
+                append("- Patuhi ejaan baku ('RENCANA PELAKSANAAN PEMBELAJARAN', 'aktivasi', 'menumbuhkan motivasi', 'soal cerita', 'Capaian Pembelajaran', 'Asesmen', 'Kerangka Pembelajaran', 'Nilai Tempat', 'Guru:'); jika menyusun RPP/Modul Ajar pastikan durasi menit tabel & sub-bagian cocok 100%, contoh soal Matematika sesuai indikatornya (tanpa/dengan menyimpan & meminjam), dan tiap sub-bagian mulai nomor 1.; soal cerita wajib koheren dengan narasinya; DILARANG menulis tag HTML `<br>` dalam sel tabel atau token LaTeX (`\\dots`, `\$...\$`), pakai simbol Unicode bersih (`...`, `< , > , =`).")
+            }
+
             val finalQuestion = when {
                 isPrincipalMode && !principalContextSummary.isNullOrBlank() ->
-                    "[KONTEKS DATA REAL-TIME SEKOLAH (PORTAL KEPALA SEKOLAH)]:\n$principalContextSummary\n\n[PERTANYAAN / INSTRUKSI KEPALA SEKOLAH]:\n$question"
+                    "[KONTEKS DATA REAL-TIME SEKOLAH (PORTAL KEPALA SEKOLAH)]:\n$principalContextSummary\n\n$sharedKurikulumGuardrail\n\n[PERTANYAAN / INSTRUKSI KEPALA SEKOLAH]:\n$question"
+                isPrincipalMode ->
+                    "[KONTEKS LEMBAGA PENDIDIKAN (PORTAL KEPALA SEKOLAH)]:\nSatuan Pendidikan: $schoolLabel.\n\n$sharedKurikulumGuardrail\n\n[PERTANYAAN / INSTRUKSI KEPALA SEKOLAH]:\n$question"
                 isTeacherMode -> {
                     if (isPkbm) {
-                        "[PERAN AI: ASISTEN PEDAGOGIK DAN ADMINISTRASI TUTOR PKBM]\nBantu tutor dalam merancang pembelajaran Kurikulum Merdeka Kesetaraan (Paket A/B/C), modul ajar, bank soal kuis/tugas HOTS & asesmen CBT, rubrik skor penilaian, catatan feedback koreksi tugas warga belajar, atau strategi pembelajaran diferensiasi dan remedial.\n\n[PERTANYAAN / INSTRUKSI TUTOR]:\n$question"
+                        "[PERAN AI: ASISTEN PEDAGOGIK DAN ADMINISTRASI TUTOR PKBM]\nSatuan: $schoolLabel. Bantu tutor dalam merancang pembelajaran Kurikulum Merdeka Kesetaraan (Paket A/B/C), modul ajar, bank soal kuis/tugas HOTS & asesmen CBT, rubrik skor penilaian KKTP, catatan feedback koreksi tugas warga belajar, atau strategi pembelajaran diferensiasi dan remedial.\n\n$sharedKurikulumGuardrail\n\n[PERTANYAAN / INSTRUKSI TUTOR]:\n$question"
                     } else {
-                        "[PERAN AI: ASISTEN PEDAGOGIK DAN ADMINISTRASI GURU]\nBantu guru dalam merancang pembelajaran Kurikulum Merdeka, perangkat & modul ajar, bank soal kuis/tugas HOTS & asesmen CBT, rubrik skor penilaian, catatan feedback koreksi tugas siswa, atau strategi pembelajaran diferensiasi dan remedial.\n\n[PERTANYAAN / INSTRUKSI GURU]:\n$question"
+                        "[PERAN AI: ASISTEN PEDAGOGIK DAN ADMINISTRASI GURU]\nSatuan: $schoolLabel. Bantu guru dalam merancang pembelajaran Kurikulum Merdeka, perangkat & modul ajar, bank soal kuis/tugas HOTS & asesmen CBT, rubrik skor penilaian KKTP, catatan feedback koreksi tugas siswa, atau strategi pembelajaran diferensiasi dan remedial.\n\n$sharedKurikulumGuardrail\n\n[PERTANYAAN / INSTRUKSI GURU]:\n$question"
                     }
                 }
                 else -> question

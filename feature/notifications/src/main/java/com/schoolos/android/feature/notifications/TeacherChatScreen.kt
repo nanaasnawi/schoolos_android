@@ -90,9 +90,12 @@ import com.schoolos.android.core.chat.ChatManager
 import com.schoolos.android.core.chat.ChatThread
 import com.schoolos.android.core.chat.InquiryStatus
 import com.schoolos.android.core.chat.InquiryType
+import com.schoolos.android.core.designsystem.CosmicBlack
 import com.schoolos.android.core.designsystem.ExecutiveTopBar
 import com.schoolos.android.core.designsystem.LocalIsDarkTheme
 import com.schoolos.android.core.designsystem.PullRefreshContainer
+import com.schoolos.android.core.designsystem.StudentNeon
+import com.schoolos.android.core.designsystem.TeacherNeon
 import com.schoolos.android.core.designsystem.ShimmerList
 import com.schoolos.android.core.designsystem.StudentNeon
 import com.schoolos.android.core.designsystem.TeacherNeon
@@ -126,8 +129,8 @@ fun TeacherChatScreen(
     val textTertiary = if (isDark) Color(0xFF71717A) else Color(0xFF94A3B8)
     val innerCardBg = if (isDark) Color(0xFF161618) else Color(0xFFF8FAFC)
     val innerCardBorder = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
-    val studentAccent = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
-    val teacherAccent = if (isDark) Color(0xFF10B981) else Color(0xFF059669)
+    val studentAccent = StudentNeon
+    val teacherAccent = TeacherNeon
     val activeRoleAccent = if (isTeacherMode) teacherAccent else studentAccent
 
     val auth = chatManager.currentAuth
@@ -198,7 +201,7 @@ fun TeacherChatScreen(
     )
 
     Scaffold(
-        containerColor = if (isDark) Color(0xFF09090B) else Color(0xFFF8FAFC),
+        containerColor = CosmicBlack,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             ExecutiveTopBar(
@@ -442,7 +445,7 @@ fun TeacherChatScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 16.dp, vertical = 24.dp),
-                                    shape = RoundedCornerShape(22.dp),
+                                    shape = RoundedCornerShape(18.dp),
                                     color = cardBg,
                                     border = BorderStroke(1.dp, cardBorder),
                                     shadowElevation = 0.dp
@@ -1099,7 +1102,7 @@ private fun WhatsAppChatRowItem(
                         .size(12.dp)
                         .clip(CircleShape)
                         .background(Color(0xFF10B981))
-                        .border(2.dp, if (isDark) Color(0xFF09090B) else Color.White, CircleShape)
+                        .border(2.dp, if (isDark) CosmicBlack else Color.White, CircleShape)
                         .align(Alignment.BottomEnd),
                 )
             }
@@ -1220,7 +1223,7 @@ private fun ChatOverviewCard(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cardBg,
         border = BorderStroke(1.dp, cardBorder),
         shadowElevation = 0.dp
@@ -1455,7 +1458,7 @@ private fun ChatFilterRow(
                     label = "Konsultasi",
                     count = generalCount,
                     isSelected = selectedFilter == ChatFilter.GENERAL,
-                    accentColor = if (isDark) Color(0xFFA855F7) else Color(0xFF7C3AED),
+                    accentColor = studentAccent,
                     isDark = isDark,
                     textPrimary = textPrimary,
                     textSecondary = textSecondary,
@@ -1511,11 +1514,11 @@ private fun FilterPill(
     innerCardBorder: Color,
     onClick: () -> Unit,
 ) {
-    val bg = if (isSelected) accentColor.copy(alpha = if (isDark) 0.16f else 0.10f) else cardBg
-    val borderCol = if (isSelected) accentColor.copy(alpha = if (isDark) 0.55f else 0.45f) else cardBorder
-    val textColor = if (isSelected) accentColor else textSecondary
-    val badgeBg = if (isSelected) accentColor.copy(alpha = if (isDark) 0.24f else 0.16f) else innerCardBg
-    val badgeTextColor = if (isSelected) accentColor else textSecondary
+    val bg = if (isSelected) accentColor else cardBg
+    val borderCol = if (isSelected) accentColor else cardBorder
+    val textColor = if (isSelected) Color.White else textSecondary
+    val badgeBg = if (isSelected) Color.White.copy(alpha = 0.22f) else innerCardBg
+    val badgeTextColor = if (isSelected) Color.White else textSecondary
 
     Box(
         modifier = Modifier
@@ -2320,7 +2323,7 @@ private fun PrincipalTeacherRowItem(
                         .size(12.dp)
                         .clip(CircleShape)
                         .background(Color(0xFF10B981))
-                        .border(2.dp, if (isDark) Color(0xFF09090B) else Color.White, CircleShape)
+                        .border(2.dp, if (isDark) CosmicBlack else Color.White, CircleShape)
                         .align(Alignment.BottomEnd),
                 )
             }

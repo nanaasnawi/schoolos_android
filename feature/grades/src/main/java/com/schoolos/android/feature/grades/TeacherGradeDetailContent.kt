@@ -58,7 +58,7 @@ fun TeacherGradeDetailContent(
 
         if (components.isEmpty()) {
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = cardBg,
                 border = BorderStroke(1.dp, cardBorder),
                 modifier = Modifier.fillMaxWidth()
@@ -106,7 +106,7 @@ fun TeacherGradeDetailContent(
         // ── Statistik Kelas Card ─────────────────────
         if (components.isNotEmpty()) {
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = cardBg,
                 border = BorderStroke(1.dp, cardBorder),
                 modifier = Modifier.fillMaxWidth()
@@ -152,7 +152,7 @@ private fun TeacherStudentGradeRow(name: String, score: Double, status: String, 
     val blueAccent = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cardBg,
         border = BorderStroke(1.dp, cardBorder),
         modifier = Modifier.fillMaxWidth()

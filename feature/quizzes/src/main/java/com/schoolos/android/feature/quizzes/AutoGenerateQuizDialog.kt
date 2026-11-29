@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.schoolos.android.core.designsystem.AiGenerationLoadingOverlay
 import com.schoolos.android.core.designsystem.AiGenerationType
 import com.schoolos.android.domain.model.AcademicClass
@@ -68,7 +69,13 @@ fun AutoGenerateQuizDialog(
     var isSubjectDropdownOpen by remember { mutableStateOf(false) }
     var isClassDropdownOpen by remember { mutableStateOf(false) }
 
-    Dialog(onDismissRequest = { if (!isGenerating) onDismiss() }) {
+    Dialog(
+        onDismissRequest = { if (!isGenerating) onDismiss() },
+        properties = DialogProperties(
+            dismissOnBackPress = !isGenerating,
+            dismissOnClickOutside = false,
+        )
+    ) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -198,6 +205,9 @@ fun AutoGenerateQuizDialog(
                                 DropdownMenuItem(
                                     text = { Text(sub.name, color = colorScheme.onSurface, fontSize = 13.sp) },
                                     onClick = {
+                                        if (selectedSubject?.id != sub.id) {
+                                            customTopic = ""
+                                        }
                                         selectedSubject = sub
                                         isSubjectDropdownOpen = false
                                     }

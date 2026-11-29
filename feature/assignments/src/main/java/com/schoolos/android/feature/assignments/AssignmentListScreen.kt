@@ -37,9 +37,11 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -59,9 +61,13 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -82,6 +88,8 @@ fun AssignmentListScreen(
     val state by viewModel.state.collectAsState()
     var selectedTab by remember { mutableStateOf("Semua") }
     var speedDialExpanded by remember { mutableStateOf(false) }
+    var isSearchExpanded by remember { mutableStateOf(false) }
+    val isDark = LocalIsDarkTheme.current
 
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
@@ -110,7 +118,6 @@ fun AssignmentListScreen(
         }
     }
 
-    // Tab counts mapping
     val tabCounts = if (isTeacher) {
         mapOf(
             "Semua" to (state.active.size + state.dueSoon.size + state.scheduled.size + state.completed.size),
@@ -120,12 +127,15 @@ fun AssignmentListScreen(
             "Berakhir" to state.completed.size
         )
     } else {
+        val uncompletedAll = state.active + state.dueSoon
+        val openActiveCount = uncompletedAll.count { !it.isExpiredOrClosed }
         buildMap {
-            put("Semua", state.active.size + state.dueSoon.size + state.completed.size)
+            put("Semua", uncompletedAll.size + state.completed.size)
             if (hasGameMissions) put("Misi Game", activeGameMissions.size)
-            put("Segera", state.dueSoon.size)
-            put("Aktif", state.active.size + state.dueSoon.size)
+            put("Aktif", openActiveCount)
             put("Selesai", state.completed.size)
+            put("Belum", uncompletedAll.size)
+            put("Segera", state.dueSoon.size)
         }
     }
 
@@ -143,6 +153,41 @@ fun AssignmentListScreen(
                     else if (isTeacher) "Kelola penugasan siswa"
                     else "PR & latihan mandiri",
                 onBack = onBack,
+                actions = {
+                    val searchBtnBg = if (isSearchExpanded) {
+                        if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
+                    } else {
+                        if (isDark) Color(0xFF18181B) else Color.White
+                    }
+                    val searchBtnBorder = if (isSearchExpanded) {
+                        searchBtnBg
+                    } else {
+                        if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
+                    }
+                    val searchIconTint = if (isSearchExpanded) Color.White else if (isDark) Color(0xFFE4E4E7) else Color(0xFF334155)
+                    Surface(
+                        onClick = {
+                            if (isSearchExpanded && state.searchQuery.isNotEmpty()) {
+                                viewModel.onSearchQueryChanged("")
+                            }
+                            isSearchExpanded = !isSearchExpanded
+                        },
+                        shape = CircleShape,
+                        color = searchBtnBg,
+                        border = BorderStroke(1.dp, searchBtnBorder),
+                        shadowElevation = 0.dp,
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (isSearchExpanded) Icons.Default.Close else Icons.Default.Search,
+                                contentDescription = if (isSearchExpanded) "Tutup pencarian" else "Cari tugas",
+                                tint = searchIconTint,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
             )
         },
         floatingActionButton = {
@@ -251,11 +296,57 @@ fun AssignmentListScreen(
                         contentPadding = PaddingValues(
                             start = 16.dp,
                             end = 16.dp,
-                            top = 8.dp,
+                            top = 10.dp,
                             bottom = 100.dp
                         ),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
+                        // ── EXPANDABLE SEARCH INPUT ──────────────────────────
+                        if (isSearchExpanded || state.searchQuery.isNotEmpty()) {
+                            item {
+                                val searchCardBg = if (isDark) Color(0xFF141417) else Color.White
+                                val searchBorder = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
+                                val searchPrimary = if (isDark) Color(0xFFF4F4F5) else Color(0xFF0F172A)
+                                val searchHint = if (isDark) Color(0xFF71717A) else Color(0xFF94A3B8)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(searchCardBg)
+                                        .border(1.dp, searchBorder, RoundedCornerShape(16.dp))
+                                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.Search, null, tint = searchHint, modifier = Modifier.size(19.dp))
+                                        Spacer(Modifier.width(10.dp))
+                                        BasicTextField(
+                                            value = state.searchQuery,
+                                            onValueChange = { viewModel.onSearchQueryChanged(it) },
+                                            modifier = Modifier.weight(1f),
+                                            textStyle = TextStyle(color = searchPrimary, fontSize = 14.sp),
+                                            singleLine = true,
+                                            decorationBox = { inner ->
+                                                if (state.searchQuery.isEmpty()) {
+                                                    Text("Cari judul tugas, mapel, kelas...", color = searchHint, fontSize = 13.5.sp)
+                                                }
+                                                inner()
+                                            }
+                                        )
+                                        if (state.searchQuery.isNotEmpty()) {
+                                            Icon(
+                                                Icons.Default.Close,
+                                                contentDescription = "Hapus",
+                                                tint = searchHint,
+                                                modifier = Modifier
+                                                    .size(18.dp)
+                                                    .clickable { viewModel.onSearchQueryChanged("") }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         // ── IMMERSIVE HERO HEADER ────────────────────────────
                         item {
                             if (isTeacher) {
@@ -272,6 +363,47 @@ fun AssignmentListScreen(
                                     isParent = isParent,
                                     childName = state.childName
                                 )
+                            }
+                        }
+
+                        // ── STANDALONE AMBER DEADLINE ALERT BANNER ───────────
+                        if (!isTeacher && state.dueSoon.isNotEmpty()) {
+                            item {
+                                val warningBg = if (isDark) Color(0xFF31220A) else Color(0xFFFEF3C7)
+                                val warningBorder = if (isDark) Color(0xFFFBBF24).copy(alpha = 0.35f) else Color(0xFFFDE68A)
+                                val warningText = if (isDark) Color(0xFFFBBF24) else Color(0xFF92400E)
+                                Surface(
+                                    onClick = {
+                                        selectedTab = if (selectedTab == "Segera") "Semua" else "Segera"
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = warningBg,
+                                    border = BorderStroke(1.dp, warningBorder),
+                                    shadowElevation = 0.dp,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(id = CoreR.drawable.ic_modern_clock),
+                                            contentDescription = null,
+                                            tint = warningText,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = "${state.dueSoon.size} tugas mendekati batas waktu pengumpulan",
+                                            color = warningText,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
                             }
                         }
 
@@ -386,7 +518,10 @@ fun AssignmentListScreen(
                                 hasGameMissions = hasGameMissions,
                                 selectedTab = selectedTab,
                                 onTabSelected = { selectedTab = it },
-                                counts = tabCounts
+                                counts = tabCounts,
+                                availableSubjects = state.availableSubjects,
+                                selectedSubjectChip = state.selectedSubjectChip,
+                                onSubjectChipSelected = { viewModel.onSubjectChipSelected(it) },
                             )
                         }
 
@@ -445,197 +580,118 @@ private fun StudentAssignmentHeroHeader(
     val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
     val textPrimary = if (isDark) Color(0xFFF4F4F5) else Color(0xFF0F172A)
     val textSecondary = if (isDark) Color(0xFFA1A1AA) else Color(0xFF64748B)
-    val textTertiary = if (isDark) Color(0xFF71717A) else Color(0xFF94A3B8)
-    val innerCardBg = if (isDark) Color(0xFF161618) else Color(0xFFF8FAFC)
-    val innerCardBorder = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
     val successColor = if (isDark) Color(0xFF10B981) else Color(0xFF16A34A)
-    val studentAccentColor = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+    val studentAccentColor = if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
+    val urgentAccentColor = if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
 
-    val totalCount = activeCount + dueSoonCount + completedCount
+    val uncompletedCount = activeCount + dueSoonCount
+    val totalCount = uncompletedCount + completedCount
     val completionPercent = if (totalCount > 0) (completedCount * 100) / totalCount else 100
+    val animatedProgress by animateFloatAsState(
+        targetValue = if (totalCount > 0) (completedCount.toFloat() / totalCount.toFloat()).coerceIn(0f, 1f) else 1f,
+        label = "assignmentProgress"
+    )
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(20.dp),
         color = cardBg,
         border = BorderStroke(1.dp, cardBorder),
         shadowElevation = 0.dp
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Top Tag Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (isDark) Color(0xFF1E293B) else Color(0xFFE0F2FE),
-                    border = BorderStroke(1.dp, if (isDark) Color(0xFF334155) else Color(0xFFBAE6FD))
-                ) {
-                    Text(
-                        text = "STATUS PENUGASAN",
-                        color = studentAccentColor,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (isDark) successColor.copy(alpha = 0.15f) else Color(0xFFDCFCE7),
-                    border = BorderStroke(1.dp, if (isDark) successColor.copy(alpha = 0.35f) else Color(0xFF86EFAC))
-                ) {
-                    Text(
-                        text = if (totalCount > 0) "$completionPercent% Selesai" else "Bebas Tugas",
-                        color = if (isDark) successColor else Color(0xFF15803D),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
+                val child = if (childName.isNotBlank()) childName else "Anak"
+                Text(
+                    text = if (isParent) "Status Tugas $child" else "Daftar Tugas Mandiri",
+                    fontSize = 15.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = if (totalCount > 0) "$completionPercent% Selesai" else "Bebas Tugas",
+                    color = successColor,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
 
-            // Title & Subtitle with Student Accent
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (isDark) Color(0xFF1E293B) else Color(0xFFE0F2FE))
-                        .border(1.dp, if (isDark) Color(0xFF334155) else Color(0xFFBAE6FD), RoundedCornerShape(10.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(id = CoreR.drawable.ic_modern_tasks),
-                        contentDescription = null,
-                        tint = studentAccentColor,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(1.dp)
-                ) {
-                    val child = if (childName.isNotBlank()) childName else "Anak"
-                    Text(
-                        text = if (isParent) "Status Tugas $child" else "Daftar Tugas Mandiri",
-                        fontSize = 15.sp,
-                        lineHeight = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = textPrimary,
-                        letterSpacing = (-0.2).sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "Pantau tenggat waktu dan kumpulkan tepat waktu.",
-                        fontSize = 11.sp,
-                        color = textSecondary,
-                        lineHeight = 14.sp
-                    )
-                }
-            }
-
-            // Completion Progress Bar
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(3.dp))
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(999.dp))
                     .background(if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0))
             ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(if (totalCount > 0) (completionPercent / 100f).coerceIn(0f, 1f) else 1f)
+                        .fillMaxWidth(animatedProgress)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(3.dp))
+                        .clip(RoundedCornerShape(999.dp))
                         .background(if (totalCount > 0 && completionPercent < 100) studentAccentColor else successColor)
                 )
             }
 
-            // 3-Metric Stat Cards
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                HeroMetricCard(
-                    label = "TUGAS AKTIF",
-                    value = "${activeCount + dueSoonCount}",
-                    subtitle = "Belum Selesai",
-                    accent = textPrimary,
-                    cardBg = innerCardBg,
-                    cardBorder = innerCardBorder,
-                    textTertiary = textTertiary,
-                    modifier = Modifier.weight(1f)
+                InlineHeroCountLabel(
+                    count = uncompletedCount,
+                    label = "Belum selesai",
+                    countColor = textPrimary,
+                    labelColor = textSecondary,
                 )
-                HeroMetricCard(
-                    label = "MENDEKATI BATAS",
-                    value = "$dueSoonCount",
-                    subtitle = "Mendesak",
-                    accent = if (dueSoonCount > 0) NeonWarning else textPrimary,
-                    cardBg = innerCardBg,
-                    cardBorder = innerCardBorder,
-                    textTertiary = textTertiary,
-                    modifier = Modifier.weight(1f)
+                InlineHeroCountLabel(
+                    count = dueSoonCount,
+                    label = "Mendesak",
+                    countColor = if (dueSoonCount > 0) urgentAccentColor else textPrimary,
+                    labelColor = textSecondary,
                 )
-                HeroMetricCard(
-                    label = "TERKUMPUL",
-                    value = "$completedCount",
-                    subtitle = "Selesai",
-                    accent = successColor,
-                    cardBg = innerCardBg,
-                    cardBorder = innerCardBorder,
-                    textTertiary = textTertiary,
-                    modifier = Modifier.weight(1f)
+                InlineHeroCountLabel(
+                    count = completedCount,
+                    label = "Selesai",
+                    countColor = successColor,
+                    labelColor = textSecondary,
                 )
-            }
-
-            // Quiet Alert Pill if tasks are due soon
-            if (dueSoonCount > 0) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (isDark) NeonWarning.copy(alpha = 0.12f) else Color(0xFFFFFBEB))
-                        .border(1.dp, if (isDark) NeonWarning.copy(alpha = 0.35f) else Color(0xFFFDE68A), RoundedCornerShape(10.dp))
-                        .padding(horizontal = 10.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(NeonWarning)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "$dueSoonCount tugas mendekati batas waktu pengumpulan",
-                        color = if (isDark) NeonWarning else Color(0xFFB45309),
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
             }
         }
     }
+}
+
+@Composable
+private fun InlineHeroCountLabel(
+    count: Int,
+    label: String,
+    countColor: Color,
+    labelColor: Color,
+) {
+    Text(
+        text = buildAnnotatedString {
+            withStyle(SpanStyle(color = countColor, fontWeight = FontWeight.Bold, fontSize = 14.sp)) {
+                append("$count ")
+            }
+            withStyle(SpanStyle(color = labelColor, fontWeight = FontWeight.Normal, fontSize = 12.sp)) {
+                append(label)
+            }
+        },
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 // ── TEACHER HERO HEADER (ADAPTIVE LIGHT / DARK & 22.dp ROUNDED) ──────────────
@@ -906,14 +962,20 @@ private fun AssignmentTabFilter(
     selectedTab: String,
     onTabSelected: (String) -> Unit,
     counts: Map<String, Int> = emptyMap(),
+    availableSubjects: List<String> = emptyList(),
+    selectedSubjectChip: String? = null,
+    onSubjectChipSelected: (String?) -> Unit = {},
 ) {
     val isDark = LocalIsDarkTheme.current
+    val textPrimary = if (isDark) Color(0xFFE4E4E7) else Color(0xFF334155)
     val textSecondary = if (isDark) Color(0xFFA1A1AA) else Color(0xFF64748B)
     val accentColor = if (isTeacher) {
         if (isDark) Color(0xFF10B981) else Color(0xFF059669)
     } else {
-        if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+        if (isDark) Color(0xFF60A5FA) else Color(0xFF1D4ED8)
     }
+
+    var filterSheetVisible by remember { mutableStateOf(false) }
 
     val tabs = if (isTeacher) {
         listOf("Semua", "Terjadwal", "Aktif", "Perlu Dinilai", "Berakhir")
@@ -921,83 +983,109 @@ private fun AssignmentTabFilter(
         buildList {
             add("Semua")
             if (hasGameMissions) add("Misi Game")
-            add("Segera")
             add("Aktif")
             add("Selesai")
+            add("Belum")
+            add("Segera")
         }
     }
 
-    LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 2.dp)
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(tabs) { tab ->
-            val isSelected = tab == selectedTab
-            val count = counts[tab] ?: 0
-
-            val chipBg = when {
-                isSelected -> accentColor.copy(alpha = if (isDark) 0.16f else 0.10f)
-                else -> if (isDark) Color(0xFF141417) else Color.White
-            }
-            val chipBorder = when {
-                isSelected -> accentColor.copy(alpha = if (isDark) 0.55f else 0.45f)
-                else -> if (isDark) Color(0xFF232326) else Color(0xFFE2E8F0)
-            }
-            val chipTextColor = when {
-                isSelected -> accentColor
-                else -> textSecondary
-            }
-            val badgeBg = when {
-                isSelected -> accentColor.copy(alpha = if (isDark) 0.24f else 0.16f)
-                else -> if (isDark) Color(0xFF1F1F23) else Color(0xFFF1F5F9)
-            }
-            val badgeTextColor = when {
-                isSelected -> accentColor
-                else -> textSecondary
-            }
-
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(chipBg)
-                    .border(1.dp, chipBorder, RoundedCornerShape(12.dp))
-                    .clickable { onTabSelected(tab) }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = tab,
-                        fontSize = 13.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = chipTextColor,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                    if (count > 0) {
-                        Spacer(Modifier.width(6.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(badgeBg)
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                items(tabs) { tab ->
+                    val isSelected = tab == selectedTab
+                    val count = counts[tab] ?: 0
+
+                    val chipBg = when {
+                        isSelected -> accentColor
+                        else -> if (isDark) Color(0xFF141417) else Color.White
+                    }
+                    val chipBorder = when {
+                        isSelected -> accentColor
+                        else -> if (isDark) Color(0xFF232326) else Color(0xFFE2E8F0)
+                    }
+                    val chipTextColor = when {
+                        isSelected -> Color.White
+                        else -> textPrimary
+                    }
+                    val badgeTextColor = when {
+                        isSelected -> Color.White.copy(alpha = 0.88f)
+                        else -> textSecondary
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(chipBg)
+                            .border(1.dp, chipBorder, RoundedCornerShape(12.dp))
+                            .clickable { onTabSelected(tab) }
+                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
                         ) {
                             Text(
-                                text = "$count",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = badgeTextColor,
+                                text = tab,
+                                fontSize = 13.sp,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = chipTextColor,
                                 maxLines = 1,
                                 softWrap = false,
                             )
+                            if (count > 0 || tab == "Semua") {
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "$count",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = badgeTextColor,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
                         }
                     }
                 }
             }
+
+            if (availableSubjects.isNotEmpty() || selectedSubjectChip != null) {
+                FilterTuneIconButton(
+                    hasActiveFilter = !selectedSubjectChip.isNullOrBlank(),
+                    accentColor = accentColor,
+                    onClick = { filterSheetVisible = true },
+                )
+            }
         }
+
+        ActiveSubjectFilterBanner(
+            selectedSubject = selectedSubjectChip,
+            accentColor = accentColor,
+            onClear = { onSubjectChipSelected(null) },
+        )
     }
+
+    SubjectFilterBottomSheet(
+        visible = filterSheetVisible,
+        subjects = availableSubjects,
+        selectedSubject = selectedSubjectChip,
+        accentColor = accentColor,
+        title = "Filter Mata Pelajaran",
+        subtitle = "Saring daftar tugas berdasarkan mata pelajaran",
+        onSelectSubject = onSubjectChipSelected,
+        onDismiss = { filterSheetVisible = false },
+    )
 }

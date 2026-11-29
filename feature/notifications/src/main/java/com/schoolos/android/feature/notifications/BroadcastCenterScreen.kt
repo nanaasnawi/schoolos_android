@@ -76,25 +76,30 @@ fun BroadcastCenterScreen(
         ) {
             Spacer(Modifier.height(4.dp))
 
+            val isDark = LocalIsDarkTheme.current
+            val cardBg = if (isDark) Color(0xFF111113) else Color.White
+            val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
+            val innerBg = if (isDark) Color(0xFF161618) else Color(0xFFF8FAFC)
+
             // Header Banner
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(CosmicNavy)
-                    .border(1.dp, GlassBorder, RoundedCornerShape(14.dp))
-                    .padding(14.dp)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = cardBg,
+                border = BorderStroke(1.dp, cardBorder),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Box(
                         modifier = Modifier
                             .size(40.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(NeonBlue.copy(alpha = 0.15f))
-                            .border(1.dp, NeonBlue.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(TeacherNeon.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.Campaign, contentDescription = null, tint = NeonBlue, modifier = Modifier.size(22.dp))
+                        Icon(Icons.Default.Campaign, contentDescription = null, tint = TeacherNeon, modifier = Modifier.size(22.dp))
                     }
                     Spacer(Modifier.width(12.dp))
                     Column {
@@ -114,10 +119,10 @@ fun BroadcastCenterScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = NeonBlue,
-                        unfocusedBorderColor = GlassBorder,
-                        focusedContainerColor = CosmicSurface,
-                        unfocusedContainerColor = CosmicSurface,
+                        focusedBorderColor = TeacherNeon,
+                        unfocusedBorderColor = cardBorder,
+                        focusedContainerColor = cardBg,
+                        unfocusedContainerColor = cardBg,
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary
                     )
@@ -134,10 +139,10 @@ fun BroadcastCenterScreen(
                     modifier = Modifier.fillMaxWidth().height(160.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = NeonBlue,
-                        unfocusedBorderColor = GlassBorder,
-                        focusedContainerColor = CosmicSurface,
-                        unfocusedContainerColor = CosmicSurface,
+                        focusedBorderColor = TeacherNeon,
+                        unfocusedBorderColor = cardBorder,
+                        focusedContainerColor = cardBg,
+                        unfocusedContainerColor = cardBg,
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary
                     )
@@ -304,19 +309,20 @@ fun BroadcastCenterScreen(
                 enabled = title.isNotBlank() && message.isNotBlank() && hasRecipient && !state.isLoading,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp),
+                    .height(52.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = NeonBlue,
-                    disabledContainerColor = CosmicSurface2
+                    containerColor = TeacherNeon,
+                    contentColor = Color.White,
+                    disabledContainerColor = if (LocalIsDarkTheme.current) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
                 )
             ) {
                 if (state.isLoading) {
-                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
+                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
                 } else {
                     Icon(Icons.Default.Send, null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("KIRIM SIARAN PENGUMUMAN", fontWeight = FontWeight.Black, fontSize = 14.sp)
+                    Text("Kirim Siaran Pengumuman", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
 
@@ -331,15 +337,16 @@ private fun TargetPresetChip(
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val isDark = LocalIsDarkTheme.current
+    val chipBg = if (selected) TeacherNeon.copy(alpha = if (isDark) 0.18f else 0.12f)
+    else if (isDark) Color(0xFF141417) else Color.White
+    val chipBorder = if (selected) TeacherNeon else if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
+
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (selected) NeonBlue.copy(alpha = 0.2f) else CosmicSurface)
-            .border(
-                0.8.dp,
-                if (selected) NeonBlue else GlassBorder,
-                RoundedCornerShape(8.dp)
-            )
+            .clip(RoundedCornerShape(10.dp))
+            .background(chipBg)
+            .border(0.8.dp, chipBorder, RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
@@ -348,7 +355,7 @@ private fun TargetPresetChip(
             title,
             fontSize = 11.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) NeonBlue else TextSecondary
+            color = if (selected) TeacherNeon else TextSecondary
         )
     }
 }
@@ -362,15 +369,20 @@ private fun RecipientTargetCard(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val isDark = LocalIsDarkTheme.current
+    val cardBg = if (isDark) Color(0xFF111113) else Color.White
+    val inactiveBg = if (isDark) Color(0xFF161618) else Color(0xFFF8FAFC)
+    val defaultBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (checked) CosmicSurface else CosmicNavy)
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (checked) cardBg else inactiveBg)
             .border(
-                0.8.dp,
-                if (checked) accentColor.copy(alpha = 0.5f) else GlassBorder,
-                RoundedCornerShape(12.dp)
+                1.dp,
+                if (checked) accentColor.copy(alpha = 0.45f) else defaultBorder,
+                RoundedCornerShape(16.dp)
             )
             .clickable { onCheckedChange(!checked) }
             .padding(horizontal = 14.dp, vertical = 12.dp)

@@ -34,15 +34,39 @@ class CurriculumGeneratorRepositoryImpl @Inject constructor(
     private val authManager: AuthManager,
 ) : CurriculumGeneratorRepository {
 
-    // Klien HTTP dengan batas waktu baca 90s untuk menunggu generasi AI di backend
+    // Klien HTTP dengan batas waktu baca 120s untuk mendukung retry/top-up AI di backend
     private val aiHttpClient: OkHttpClient by lazy {
         apiClient.httpClient.newBuilder()
             .followRedirects(true)
             .followSslRedirects(true)
             .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(90, TimeUnit.SECONDS)
-            .writeTimeout(90, TimeUnit.SECONDS)
+            .readTimeout(120, TimeUnit.SECONDS)
+            .writeTimeout(120, TimeUnit.SECONDS)
             .build()
+    }
+
+    private fun isHallucinatedMetaQuestion(questionText: String, choices: List<GeneratedCurriculumChoice>): Boolean {
+        val lowerQ = questionText.trim().lowercase()
+        if (lowerQ.isBlank()) return true
+        val blockedMarkers = listOf(
+            "konsep fundamental yang menjadi inti bahasan materi",
+            "ciri utama yang menandai penguasaan kompetensi",
+            "dalam menghadapi permasalahan kontekstual mengenai",
+            "penerapan etika, integritas, dan kolaborasi positif saat mempelajari",
+            "langkah reflektif yang paling konstruktif untuk memperdalam pemahaman materi",
+            "what is the primary function of learning '",
+            "cakupan: sas",
+            "cakupan: ats",
+            "(bagian 1/",
+            "(bagian 2/",
+            "(bagian 3/",
+            "(bagian 4/",
+        )
+        if (blockedMarkers.any { lowerQ.contains(it) }) return true
+        return choices.any {
+            val lc = it.choiceText.trim().lowercase()
+            lc == "opsi a (sesuai konsep kurikulum)" || lc == "opsi b" || lc == "opsi c" || lc == "opsi d"
+        }
     }
 
     private suspend fun getApiV1Base(): String {
@@ -69,34 +93,115 @@ class CurriculumGeneratorRepositoryImpl @Inject constructor(
         return trimmed
     }
 
-    private fun cleanQuestionStem(raw: String): String {
-        val lines = raw.lines()
-        if (lines.size <= 1) return raw.trim()
+    private fun sanitizeLeakedGradeMetadata(raw: String): String {
+        if (raw.isBlank()) return ""
+        val gradeTail = "(?:\\s+setara\\s+(?:sd|smp|sma|mi|mts|ma))?(?:(?:\\s*[•\\-/|]\\s*|\\s+)(?:kelas\\s+)?(?:xii|xi|ix|viii|vii|vi|iv|v|iii|ii|i|1[0-2][a-z]?|[1-9][a-z]?))?"
+        return raw
+            .replace(
+                Regex("\\s*\\((?:paket\\s+[abc][^)]{0,32}|setara\\s+(?:sd|smp|sma)[^)]{0,24}|kelas\\s+(?:[ivx]{1,4}|\\d{1,2})[^)]{0,20}|fase\\s+[a-f][^)]{0,20})\\)", RegexOption.IGNORE_CASE),
+                ""
+            )
+            .replace(
+                Regex("\\b(guru)\\s+kelas\\s+(?:xii|xi|ix|viii|vii|vi|iv|v|iii|ii|i|1[0-2][a-z]?|[1-9][a-z]?)(?:\\s+(?:paket\\s+[abc]$gradeTail|para\\s+siswa))?\\b", RegexOption.IGNORE_CASE),
+                "$1"
+            )
+            .replace(
+                Regex("(\\b(?:siswa|peserta\\s+didik|warga\\s+belajar|murid|anak-anak|teman-teman|kelas|rombel|kelompok|guru|tingkat|jenjang|untuk|bagi|pada|xii|xi|ix|viii|vii|vi|iv|v|iii|ii|i|1[0-2]|[1-9]))\\s+paket\\s+[abc]$gradeTail\\b", RegexOption.IGNORE_CASE),
+                "$1"
+            )
+            .replace(
+                Regex("\\b(di)\\s+paket\\s+[abc]$gradeTail\\b", RegexOption.IGNORE_CASE),
+                "$1 kelas"
+            )
+            .replace(
+                Regex("(^|[.?!:\\n]\\s*)paket\\s+[abc]$gradeTail\\b", RegexOption.IGNORE_CASE),
+                "$1Para siswa"
+            )
+            .replace(
+                Regex("\\s*\\bpaket\\s+[abc]$gradeTail\\b", RegexOption.IGNORE_CASE),
+                ""
+            )
+            .replace(Regex("\\bGuru\\s+kelas\\s+(?:[ivx]{1,4}|\\d{1,2})\\s+para\\s+siswa\\b", RegexOption.IGNORE_CASE), "Guru")
+            .replace(Regex("\\bSahabat karakternya\\b"), "Sahabat karibnya")
+            .replace(Regex("\\bsahabat karakternya\\b"), "sahabat karibnya")
+            .replace(Regex("\\bsebagaimana(?:\\s+yang)?\\s+diajarkan\\s+dalam\\s+materi\\s+adalah\\b", RegexOption.IGNORE_CASE), "adalah")
+            .replace(Regex("\\bsebagaimana(?:\\s+yang)?\\s+diajarkan\\s+dalam\\s+materi,?\\s*", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("\\.{3,4}\\s+\\."), "...")
+            .replace(Regex("[ \\t]{2,}"), " ")
+            .trim()
+    }
 
-        var cutIdx = lines.size
-        for (i in lines.indices.reversed()) {
-            val line = lines[i].trim()
-            if (line.isEmpty()) continue
-            val isChoiceLine = if (line.length >= 2) {
-                val first = line[0]
-                if (first.isLetter()) {
-                    val punct = line[1]
-                    punct == '.' || punct == ')' || punct == ':' || punct == '-'
-                } else false
-            } else false
+    private fun isSuspiciousSectionHeaderTitle(title: String): Boolean {
+        val lower = title.trim().lowercase()
+        if (lower.isBlank()) return true
+        return lower.startsWith("a. pilihan ganda") ||
+            lower.startsWith("b. uraian") ||
+            lower.startsWith("b. esai") ||
+            lower.startsWith("bagian a") ||
+            lower.startsWith("bagian b") ||
+            lower == "pilihan ganda" ||
+            lower == "soal pilihan ganda" ||
+            (lower.contains("pilihan ganda") && lower.contains("nomor "))
+    }
 
-            if (isChoiceLine) {
-                cutIdx = i
-            } else {
-                break
+    private fun normalizeMcqChoices(
+        qObj: JSONObject,
+        rawChoices: List<GeneratedCurriculumChoice>
+    ): List<GeneratedCurriculumChoice> {
+        val deduped = ArrayList<GeneratedCurriculumChoice>()
+        val seen = HashSet<String>()
+        for (c in rawChoices) {
+            val cleaned = c.choiceText.trim()
+            if (cleaned.isNotEmpty() && seen.add(cleaned.lowercase())) {
+                deduped.add(c.copy(choiceText = cleaned))
             }
         }
-
-        return if (cutIdx in 1 until lines.size) {
-            lines.subList(0, cutIdx).joinToString("\n").trim()
-        } else {
-            raw.trim()
+        if (deduped.isEmpty()) return deduped
+        val correctKey = qObj.optString("correct_key", qObj.optString("answer_key", ""))
+            .trim()
+            .uppercase()
+            .firstOrNull()
+        val keyIdx = if (correctKey != null && correctKey in 'A'..'E') correctKey - 'A' else -1
+        val trueCount = deduped.count { it.isCorrect }
+        val winnerIdx = when {
+            trueCount == 1 -> deduped.indexOfFirst { it.isCorrect }
+            keyIdx in deduped.indices -> keyIdx
+            else -> deduped.indexOfFirst { it.isCorrect }.takeIf { it >= 0 } ?: 0
         }
+        return deduped.mapIndexed { idx, c -> c.copy(isCorrect = idx == winnerIdx) }
+    }
+
+    private fun cleanQuestionStem(raw: String): String {
+        val lines = raw.lines()
+        val stripped = if (lines.size <= 1) {
+            raw.trim()
+        } else {
+            var cutIdx = lines.size
+            for (i in lines.indices.reversed()) {
+                val line = lines[i].trim()
+                if (line.isEmpty()) continue
+                val isChoiceLine = if (line.length >= 2) {
+                    val first = line[0]
+                    if (first.isLetter()) {
+                        val punct = line[1]
+                        punct == '.' || punct == ')' || punct == ':' || punct == '-'
+                    } else false
+                } else false
+
+                if (isChoiceLine) {
+                    cutIdx = i
+                } else {
+                    break
+                }
+            }
+
+            if (cutIdx in 1 until lines.size) {
+                lines.subList(0, cutIdx).joinToString("\n").trim()
+            } else {
+                raw.trim()
+            }
+        }
+        return sanitizeLeakedGradeMetadata(stripped)
     }
 
     private fun parseQuizFromJson(
@@ -144,8 +249,20 @@ class CurriculumGeneratorRepositoryImpl @Inject constructor(
                 "ESSAY"
             }
 
+            val finalChoices = if (qType == "MULTIPLE_CHOICE") {
+                normalizeMcqChoices(qObj, choicesList)
+            } else {
+                choicesList
+            }
+            if (qType == "MULTIPLE_CHOICE" && finalChoices.size < 2) {
+                continue
+            }
+
             val rawQText = qObj.optString("question_text", qObj.optString("text", ""))
-            val cleanQText = if (qType == "MULTIPLE_CHOICE") cleanQuestionStem(rawQText) else rawQText.trim()
+            val cleanQText = if (qType == "MULTIPLE_CHOICE") cleanQuestionStem(rawQText) else sanitizeLeakedGradeMetadata(rawQText)
+            if (isHallucinatedMetaQuestion(cleanQText, finalChoices)) {
+                continue
+            }
 
             val isEnglishSubject = subjectName.contains("inggris", ignoreCase = true) ||
                 subjectName.contains("english", ignoreCase = true)
@@ -159,7 +276,7 @@ class CurriculumGeneratorRepositoryImpl @Inject constructor(
                     questionType = qType,
                     points = qObj.optInt("points", if (qType == "ESSAY") 20 else (if (isExam) 10 else 10)),
                     imageUrl = rawImageUrl,
-                    choices = choicesList,
+                    choices = finalChoices,
                     explanation = qObj.optString(
                         "explanation",
                         if (isEnglishSubject) "Generated automatically by AI backend" else "Disusun otomatis oleh AI backend"
@@ -171,11 +288,14 @@ class CurriculumGeneratorRepositoryImpl @Inject constructor(
 
         val isEnglishSubject = subjectName.contains("inggris", ignoreCase = true) ||
             subjectName.contains("english", ignoreCase = true)
+        val rawTitle = quizObj.optString("title", "").trim()
+        val safeTitle = if (rawTitle.isBlank() || isSuspiciousSectionHeaderTitle(rawTitle)) {
+            if (isEnglishSubject) "CBT Question Set: $effectiveTopic" else "Paket Soal CBT: $effectiveTopic"
+        } else {
+            rawTitle
+        }
         return GeneratedCurriculumResult(
-            title = quizObj.optString(
-                "title",
-                if (isEnglishSubject) "CBT Question Set: $effectiveTopic" else "Paket Soal CBT: $effectiveTopic"
-            ),
+            title = safeTitle,
             instructions = quizObj.optString(
                 "instructions",
                 if (isEnglishSubject) "Answer all CBT assessment items below carefully." else "Kerjakan seluruh butir soal ujian pilihan ganda berikut dengan teliti."
@@ -248,9 +368,21 @@ class CurriculumGeneratorRepositoryImpl @Inject constructor(
                     "ESSAY"
                 }
 
+                val finalChoices = if (qType == "MULTIPLE_CHOICE") {
+                    normalizeMcqChoices(qObj, choicesList)
+                } else {
+                    choicesList
+                }
+                if (qType == "MULTIPLE_CHOICE" && finalChoices.size < 2) {
+                    continue
+                }
+
                 val defaultPoints = if (qType == "MULTIPLE_CHOICE") 10 else 20
                 val rawQText = qObj.optString("question_text", qObj.optString("text", ""))
-                val cleanQText = if (qType == "MULTIPLE_CHOICE") cleanQuestionStem(rawQText) else rawQText.trim()
+                val cleanQText = if (qType == "MULTIPLE_CHOICE") cleanQuestionStem(rawQText) else sanitizeLeakedGradeMetadata(rawQText)
+                if (isHallucinatedMetaQuestion(cleanQText, finalChoices)) {
+                    continue
+                }
                 val rawInteraction = qObj.optJSONObject("interaction_config")
                 val rawImageUrl = qObj.optString("image_url", "")
                     .trim()
@@ -263,7 +395,7 @@ class CurriculumGeneratorRepositoryImpl @Inject constructor(
                         questionType = qType,
                         points = qObj.optInt("points", defaultPoints),
                         imageUrl = rawImageUrl,
-                        choices = choicesList,
+                        choices = finalChoices,
                         explanation = qObj.optString("explanation", rubric),
                         rubric = if (qObj.isNull("rubric")) rubric else qObj.optString("rubric", rubric),
                         interactionConfigJson = rawInteraction?.toString(),
@@ -363,6 +495,9 @@ class CurriculumGeneratorRepositoryImpl @Inject constructor(
         val payload = JSONObject().apply {
             put("mode", aiMode)
             put("topic", effectiveTopic)
+            if (subjectId.isNotBlank()) {
+                put("subject_id", subjectId)
+            }
             put("subject_name", subjectName)
             put("grade_level", effectiveGrade)
             put("difficulty", effectiveDifficulty)

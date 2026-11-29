@@ -81,7 +81,7 @@ fun TeacherAssignmentDetailContent(
             // ── METADATA & OVERVIEW CARD ──
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = cardBg,
                 border = BorderStroke(1.dp, cardBorder),
                 shadowElevation = 0.dp,
@@ -230,7 +230,7 @@ fun TeacherAssignmentDetailContent(
             if (assignment.instructions?.isNotBlank() == true || assignment.description?.isNotBlank() == true) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(18.dp),
                     color = cardBg,
                     border = BorderStroke(1.dp, cardBorder),
                     shadowElevation = 0.dp,
@@ -277,7 +277,7 @@ fun TeacherAssignmentDetailContent(
             if (assignment.questions.isEmpty()) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(18.dp),
                     color = cardBg,
                     border = BorderStroke(1.dp, cardBorder),
                     shadowElevation = 0.dp,
@@ -324,7 +324,7 @@ fun TeacherAssignmentDetailContent(
 
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(18.dp),
                         color = cardBg,
                         border = BorderStroke(1.dp, cardBorder),
                         shadowElevation = 0.dp,
@@ -506,7 +506,7 @@ fun TeacherAssignmentDetailContent(
 
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(18.dp),
                     color = cardBg,
                     border = BorderStroke(1.dp, cardBorder),
                     shadowElevation = 0.dp,
@@ -648,7 +648,7 @@ fun TeacherAssignmentDetailContent(
             if (displayedSubmissions.isEmpty()) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(18.dp),
                     color = cardBg,
                     border = BorderStroke(1.dp, cardBorder),
                     shadowElevation = 0.dp,
@@ -781,7 +781,7 @@ private fun TeacherSubmissionRow(
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cardBg,
         border = BorderStroke(1.dp, if (isUnsubmitted) cardBorder else accentColor.copy(alpha = 0.35f)),
         shadowElevation = 0.dp
@@ -1030,7 +1030,7 @@ private fun TeacherInlineGradingCard(
         // ── CARD 1: STUDENT HEADER & SUMMARY METRICS ─────────────────────
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(18.dp),
             color = cardBg,
             border = BorderStroke(1.dp, cardBorder),
             shadowElevation = 0.dp,
@@ -1332,7 +1332,7 @@ private fun TeacherInlineGradingCard(
 
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(18.dp),
                     color = cardBg,
                     border = BorderStroke(1.dp, cardBorder),
                     shadowElevation = 0.dp,
@@ -1570,7 +1570,7 @@ private fun TeacherInlineGradingCard(
         if (!dialogContent.isNullOrBlank() || !submission.fileUrl.isNullOrBlank()) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = cardBg,
                 border = BorderStroke(1.dp, cardBorder),
                 shadowElevation = 0.dp,
@@ -1683,7 +1683,7 @@ private fun TeacherInlineGradingCard(
         if (submission.answers.isEmpty() && dialogContent.isNullOrBlank() && submission.fileUrl.isNullOrBlank()) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = cardBg,
                 border = BorderStroke(1.dp, cardBorder),
             ) {
@@ -1714,7 +1714,7 @@ private fun TeacherInlineGradingCard(
         // ── SECTION 4: BOTTOM ACTION CARD (OPENS BOTTOM SHEET) ───────────
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(18.dp),
             color = cardBg,
             border = BorderStroke(1.dp, cardBorder),
             shadowElevation = 0.dp,

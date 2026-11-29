@@ -36,12 +36,20 @@ fun LazyListScope.studentAssignmentListContent(
 ) {
     val isGameTab = selectedTab == "Misi Game"
     val showAll = selectedTab == "Semua"
-    val showDueSoon = showAll || isGameTab || selectedTab == "Segera" || selectedTab == "Aktif"
-    val showActive = showAll || isGameTab || selectedTab == "Aktif"
+    val showDueSoon = showAll || isGameTab || selectedTab == "Segera" || selectedTab == "Aktif" || selectedTab == "Belum"
+    val showActive = showAll || isGameTab || selectedTab == "Aktif" || selectedTab == "Belum"
     val showCompleted = showAll || selectedTab == "Selesai"
 
-    val effDueSoon = if (isGameTab) dueSoonItems.filter { it.hasAnyGame } else dueSoonItems
-    val effActive = if (isGameTab) activeItems.filter { it.hasAnyGame } else activeItems
+    val effDueSoon = when {
+        isGameTab -> dueSoonItems.filter { it.hasAnyGame }
+        selectedTab == "Aktif" -> dueSoonItems.filter { !it.isExpiredOrClosed }
+        else -> dueSoonItems
+    }
+    val effActive = when {
+        isGameTab -> activeItems.filter { it.hasAnyGame }
+        selectedTab == "Aktif" -> activeItems.filter { !it.isExpiredOrClosed }
+        else -> activeItems
+    }
 
     val hasAnyItems = (showDueSoon && effDueSoon.isNotEmpty()) ||
             (showActive && effActive.isNotEmpty()) ||
@@ -127,37 +135,26 @@ private fun SectionHeader(
     val isDark = LocalIsDarkTheme.current
     val textPrimary = if (isDark) Color(0xFFF4F4F5) else Color(0xFF0F172A)
     val textSecondary = if (isDark) Color(0xFFA1A1AA) else Color(0xFF64748B)
-    val innerCardBg = if (isDark) Color(0xFF161618) else Color(0xFFF8FAFC)
-    val innerCardBorder = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 2.dp, vertical = 4.dp)
+            .padding(horizontal = 2.dp, vertical = 2.dp)
     ) {
         Text(
             text = title,
-            fontSize = 15.sp,
+            fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             color = textPrimary,
         )
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .background(innerCardBg)
-                .border(1.dp, innerCardBorder, RoundedCornerShape(8.dp))
-                .padding(horizontal = 8.dp, vertical = 3.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                "$count Tugas",
-                color = textSecondary,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
+        Text(
+            "$count Tugas",
+            color = textSecondary,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Medium
+        )
     }
 }
 
@@ -173,9 +170,8 @@ private fun StudentAssignmentCard(
     val textPrimary = if (isDark) Color(0xFFF4F4F5) else Color(0xFF0F172A)
     val textSecondary = if (isDark) Color(0xFFA1A1AA) else Color(0xFF64748B)
     val textTertiary = if (isDark) Color(0xFF71717A) else Color(0xFF94A3B8)
-    val innerCardBg = if (isDark) Color(0xFF161618) else Color(0xFFF8FAFC)
-    val innerCardBorder = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
     val studentAccentColor = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+    val urgencyColor = if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309)
 
     val dueInfo = dueDateInfo(assignment.dueAt)
     val isOverdue = dueInfo?.label?.contains("Terlambat") == true
@@ -183,12 +179,21 @@ private fun StudentAssignmentCard(
     val title = assignment.title.ifBlank { "Tugas Tanpa Judul" }
     val subjectLabel = assignment.subjectName ?: assignment.className ?: "Umum"
 
+    val ctaBg = when {
+        isCompleted -> if (isDark) NeonSuccess.copy(alpha = 0.16f) else Color(0xFFDCFCE7)
+        else -> if (isDark) studentAccentColor.copy(alpha = 0.16f) else Color(0xFFE0F2FE)
+    }
+    val ctaTextColor = when {
+        isCompleted -> if (isDark) NeonSuccess else Color(0xFF15803D)
+        else -> studentAccentColor
+    }
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cardBg,
         border = BorderStroke(
             width = if (isOverdue) 1.5.dp else 1.dp,
@@ -197,35 +202,27 @@ private fun StudentAssignmentCard(
         shadowElevation = 0.dp
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            // TOP ROW: SUBJECT TAG & SCORE PILL
+            // TOP ROW: SUBJECT LABEL & SCORE
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Subject / Class + Game Mission badges
                 Row(
                     modifier = Modifier.weight(1f, fill = false),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (isDark) Color(0xFF1E293B) else Color(0xFFE0F2FE),
-                        border = BorderStroke(1.dp, if (isDark) Color(0xFF334155) else Color(0xFFBAE6FD)),
+                    Text(
+                        text = subjectLabel.uppercase(),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = studentAccentColor,
+                        letterSpacing = 0.4.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
-                    ) {
-                        Text(
-                            text = subjectLabel.uppercase(),
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = studentAccentColor,
-                            letterSpacing = 0.5.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
+                    )
                     if (assignment.hasAnyGame) {
                         Surface(
                             shape = RoundedCornerShape(8.dp),
@@ -239,29 +236,80 @@ private fun StudentAssignmentCard(
                                 color = if (isDark) Color(0xFF34D399) else Color(0xFF059669),
                                 maxLines = 1,
                                 softWrap = false,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                             )
                         }
                     }
                 }
 
-                // Max Score pill
                 if (assignment.maxScore > 0) {
                     Spacer(Modifier.width(8.dp))
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = innerCardBg,
-                        border = BorderStroke(1.dp, innerCardBorder)
-                    ) {
+                    Text(
+                        text = "${assignment.maxScore} Poin",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = textSecondary,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            // MAIN HERO ROW: 112x76dp LANDSCAPE THUMBNAIL + TITLE, TEACHER/CLASS & RELEASE TIME
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top
+            ) {
+                ModuleThumbnailBox(
+                    thumbnailUrl = assignment.thumbnailUrl,
+                    fallbackIconRes = if (isCompleted) CoreR.drawable.ic_modern_check_circle else CoreR.drawable.ic_modern_tasks,
+                    accentColor = if (isCompleted) NeonSuccess else accentColor,
+                    width = 112.dp,
+                    height = 76.dp,
+                    cornerRadius = 12.dp,
+                )
+
+                Spacer(Modifier.width(14.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = textPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        lineHeight = 19.sp,
+                    )
+
+                    val teacher = assignment.teacherName?.takeIf { it.isNotBlank() }
+                    val rombel = assignment.className?.takeIf { it.isNotBlank() }?.let { raw ->
+                        if (raw.startsWith("Kelas ", ignoreCase = true)) raw else "Kelas $raw"
+                    }
+                    if (teacher != null || rombel != null) {
+                        Spacer(Modifier.height(5.dp))
                         Text(
-                            text = "${assignment.maxScore} Poin",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            text = listOfNotNull(teacher, rombel).joinToString(" · "),
+                            fontSize = 11.5.sp,
                             color = textSecondary,
+                            fontWeight = FontWeight.Medium,
                             maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    val releaseDate = assignment.releaseAt?.takeIf { it.isNotBlank() } ?: assignment.createdAt
+                    if (releaseDate.isNotBlank()) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "Rilis: ${formatPublishTimestamp(releaseDate)}",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = textTertiary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -269,151 +317,80 @@ private fun StudentAssignmentCard(
 
             Spacer(Modifier.height(12.dp))
 
-            // MAIN CONTENT: ICON + TITLE + CLASS
+            // BOTTOM ACTION ROW: DEADLINE + STATUS LEFT, CTA PILL BUTTON RIGHT
             Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (isCompleted) (if (isDark) NeonSuccess.copy(alpha = 0.15f) else Color(0xFFDCFCE7)) else innerCardBg)
-                        .border(
-                            1.dp,
-                            if (isCompleted) (if (isDark) NeonSuccess.copy(alpha = 0.4f) else Color(0xFF86EFAC)) else innerCardBorder,
-                            RoundedCornerShape(12.dp)
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(id = if (isCompleted) CoreR.drawable.ic_modern_check_circle else CoreR.drawable.ic_modern_tasks),
-                        contentDescription = null,
-                        tint = if (isCompleted) NeonSuccess else studentAccentColor,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
-                Spacer(Modifier.width(12.dp))
-
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = title,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = textPrimary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        lineHeight = 20.sp,
-                    )
-                    if (!assignment.className.isNullOrBlank() && assignment.subjectName != null) {
-                        Spacer(Modifier.height(3.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val timeColor = when {
+                            isCompleted -> NeonSuccess
+                            isOverdue -> NeonWarning
+                            dueInfo != null && dueInfo.color == NeonWarning -> urgencyColor
+                            dueInfo != null -> dueInfo.color
+                            else -> textSecondary
+                        }
+                        Icon(
+                            painter = painterResource(id = CoreR.drawable.ic_modern_clock),
+                            contentDescription = null,
+                            tint = timeColor,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
                         Text(
-                            text = assignment.className!!,
-                            fontSize = 12.sp,
-                            color = textSecondary,
-                            fontWeight = FontWeight.Normal,
+                            text = dueInfo?.label ?: "Tanpa batas waktu",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = timeColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
 
-                    if (assignment.createdAt.isNotBlank()) {
-                        Spacer(Modifier.height(4.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(id = CoreR.drawable.ic_modern_clock),
-                                contentDescription = null,
-                                tint = textTertiary,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Text(
-                                text = "Diterbitkan: ${formatPublishTimestamp(assignment.createdAt)}",
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Normal,
-                                color = textTertiary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                    Spacer(Modifier.height(2.dp))
+
+                    val statusText = when {
+                        isCompleted -> "Sudah Dikumpulkan"
+                        isOverdue -> "Terlambat"
+                        else -> "Belum Dikumpulkan"
                     }
-                }
+                    val statusColor = when {
+                        isCompleted -> NeonSuccess
+                        isOverdue -> NeonWarning
+                        else -> textSecondary
+                    }
 
-                Spacer(Modifier.width(8.dp))
-                Icon(
-                    painter = painterResource(id = CoreR.drawable.ic_modern_chevron_right),
-                    contentDescription = null,
-                    tint = textSecondary,
-                    modifier = Modifier.size(12.dp)
-                )
-            }
-
-            Spacer(Modifier.height(14.dp))
-
-            // BOTTOM ROW: DUE DATE BADGE & STATUS
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(innerCardBg)
-                    .border(1.dp, innerCardBorder, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f, fill = false)
-                ) {
-                    Icon(
-                        painter = painterResource(id = CoreR.drawable.ic_modern_clock),
-                        contentDescription = null,
-                        tint = when {
-                            isOverdue -> NeonWarning
-                            dueInfo != null -> dueInfo.color
-                            else -> textTertiary
-                        },
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
                     Text(
-                        text = dueInfo?.label ?: "Tanpa batas waktu",
+                        text = statusText,
                         fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = when {
-                            isOverdue -> NeonWarning
-                            dueInfo != null -> dueInfo.color
-                            else -> textSecondary
-                        },
+                        fontWeight = FontWeight.Normal,
+                        color = statusColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
 
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(10.dp))
 
-                val statusText = when {
-                    isCompleted -> "Selesai"
-                    isOverdue -> "Terlambat"
-                    else -> "Belum Dikumpul"
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = ctaBg,
+                    shadowElevation = 0.dp,
+                ) {
+                    Text(
+                        text = if (isCompleted) "Lihat hasil →" else "Lihat tugas →",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = ctaTextColor,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
+                    )
                 }
-                val statusColor = when {
-                    isCompleted -> NeonSuccess
-                    isOverdue -> NeonWarning
-                    else -> textTertiary
-                }
-
-                Text(
-                    text = statusText,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = statusColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
         }
     }

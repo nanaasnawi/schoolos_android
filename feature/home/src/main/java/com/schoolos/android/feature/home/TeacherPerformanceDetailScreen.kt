@@ -60,14 +60,14 @@ fun TeacherPerformanceDetailScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     val isDark = LocalIsDarkTheme.current
-    val screenBg = if (isDark) Color(0xFF09090B) else Color(0xFFF8FAFC)
+    val screenBg = CosmicBlack
     val cardBg = if (isDark) Color(0xFF111113) else Color.White
     val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
     val innerBg = if (isDark) Color(0xFF161618) else Color(0xFFF8FAFC)
     val innerBorder = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
     val textPrimary = if (isDark) Color(0xFFF4F4F5) else Color(0xFF0F172A)
     val textSecondary = if (isDark) Color(0xFFA1A1AA) else Color(0xFF64748B)
-    val accentBlue = if (isDark) NeonBlue else Color(0xFF0284C7)
+    val accentBlue = TeacherNeon
 
     LaunchedEffect(uiState.userMessage) {
         uiState.userMessage?.let { msg ->
@@ -135,15 +135,7 @@ fun TeacherPerformanceDetailScreen(
         ) {
             when {
                 uiState.isLoading && profile == null -> {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            CircularProgressIndicator(color = accentBlue, strokeWidth = 3.dp)
-                            Text("Menghitung metrik kinerja guru...", fontSize = 13.sp, color = textSecondary)
-                        }
-                    }
+                    SupervisionShimmerSkeleton()
                 }
 
                 uiState.errorMessage != null && profile == null -> {
@@ -237,7 +229,7 @@ fun TeacherPerformanceDetailScreen(
                                 QuickActionPill(
                                     icon = Icons.Outlined.AutoAwesome,
                                     label = "Tanya AI",
-                                    tint = Color(0xFF8B5CF6),
+                                    tint = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7),
                                     cardBg = cardBg,
                                     cardBorder = cardBorder,
                                     textPrimary = textPrimary,
@@ -539,7 +531,7 @@ private fun TeacherHeroPerformanceCard(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cardBg,
         border = BorderStroke(1.dp, cardBorder),
     ) {

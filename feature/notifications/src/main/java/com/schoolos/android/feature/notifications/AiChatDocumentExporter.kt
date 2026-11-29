@@ -3,6 +3,7 @@ package com.schoolos.android.feature.notifications
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -12,8 +13,13 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.text.Layout
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import android.text.StaticLayout
 import android.text.TextPaint
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
+import android.text.style.TypefaceSpan
 import androidx.core.graphics.withTranslation
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -21,6 +27,7 @@ import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.max
 
 data class ExportedDocumentResult(
     val uri: Uri?,
@@ -28,29 +35,11 @@ data class ExportedDocumentResult(
     val mimeType: String,
 )
 
-fun normalizeAiIndonesianText(markdown: String): String {
-    return markdown
-        .replace("Produkturnya", "Produktivitasnya")
-        .replace("produkturnya", "produktivitasnya")
-        .replace("Produktifitasnya", "Produktivitasnya")
-        .replace("produktifitasnya", "produktivitasnya")
-        .replace("Produktifitas", "Produktivitas")
-        .replace("produktifitas", "produktivitas")
-        .replace("Memprodukkan", "Memproduksi")
-        .replace("memprodukkan", "memproduksi")
-        .replace("Produkkan", "Produksi")
-        .replace("produkkan", "produksi")
-        .replace("Komarasi", "Kolaborasi")
-        .replace("komarasi", "kolaborasi")
-        .replace("Aktifitas", "Aktivitas")
-        .replace("aktifitas", "aktivitas")
-        .replace("Efektifitas", "Efektivitas")
-        .replace("efektifitas", "efektivitas")
-        .replace("Kwalitas", "Kualitas")
-        .replace("kwalitas", "kualitas")
-        .replace("Sistim", "Sistem")
-        .replace("sistim", "sistem")
-}
+fun normalizeAiIndonesianText(markdown: String): String =
+    com.schoolos.android.core.designsystem.normalizeAiTypographyAndMath(markdown)
+
+fun formatReadableMathAndSymbols(text: String): String =
+    com.schoolos.android.core.designsystem.normalizeAiTypographyAndMath(text)
 
 fun suggestAiDocumentTitle(markdown: String, fallback: String = "Jawaban Akselerasi Edu AI"): String {
     val lines = normalizeAiIndonesianText(markdown).replace("\r\n", "\n").split("\n")
@@ -59,7 +48,7 @@ fun suggestAiDocumentTitle(markdown: String, fallback: String = "Jawaban Akseler
         ?.replace("**", "")
         ?.trim()
     if (!heading.isNullOrBlank() && heading.length >= 4) {
-        return heading.take(72)
+        return formatReadableMathAndSymbols(heading).take(72)
     }
     val plainFirst = lines.map {
         it.trim()
@@ -68,17 +57,18 @@ fun suggestAiDocumentTitle(markdown: String, fallback: String = "Jawaban Akseler
             .replace("`", "")
             .trim()
     }.firstOrNull { it.length >= 6 }
-    return plainFirst?.take(64) ?: fallback
+    return plainFirst?.let(::formatReadableMathAndSymbols)?.take(64) ?: fallback
 }
 
 fun markdownToReadablePlainText(markdown: String): String {
-    return normalizeAiIndonesianText(markdown)
+    return formatReadableMathAndSymbols(markdown)
+        .replace(Regex("""\s*<br\s*/?>\s*""", RegexOption.IGNORE_CASE), " ")
         .replace("\r\n", "\n")
         .split("\n")
         .joinToString("\n") { line ->
             val trimmed = line.trim()
             when {
-                trimmed.startsWith("#") -> trimmed.replace(Regex("^#{1,6}\\s+"), "").replace("**", "").uppercase()
+                trimmed.startsWith("#") -> trimmed.replace(Regex("^#{1,6}\\s+"), "").replace("**", "").uppercase(Locale.ROOT)
                 else -> trimmed
                     .replace(Regex("\\*\\*([^*\\n]+)\\*\\*"), "$1")
                     .replace(Regex("__([^_\\n]+)__"), "$1")
@@ -107,7 +97,7 @@ private fun escapeHtml(raw: String): String = raw
 
 private fun markdownToWordHtml(title: String, authorLabel: String, markdown: String): String {
     val dateLabel = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("id", "ID")).format(Date())
-    val lines = normalizeAiIndonesianText(markdown).replace("\r\n", "\n").split("\n")
+    val lines = formatReadableMathAndSymbols(normalizeAiIndonesianText(markdown)).replace("\r\n", "\n").split("\n")
     val bodyBuilder = StringBuilder()
     var inList = false
 
@@ -118,15 +108,23 @@ private fun markdownToWordHtml(title: String, authorLabel: String, markdown: Str
         }
     }
 
+    fun formatInlineHtml(segmentSource: String): String =
+        segmentSource
+            .split(Regex("""<br\s*/?>""", RegexOption.IGNORE_CASE))
+            .joinToString("<br />") { part ->
+                escapeHtml(part)
+                    .replace(Regex("\\*\\*([^*\\n]+)\\*\\*"), "<strong>$1</strong>")
+                    .replace(Regex("\\*([^*\\n]+)\\*"), "<em>$1</em>")
+                    .replace(Regex("`([^`\\n]+)`"), "<code>$1</code>")
+            }
+
     for (raw in lines) {
         val trimmed = raw.trim()
         if (trimmed.isBlank()) {
             closeList()
             continue
         }
-        val formattedInline = escapeHtml(trimmed)
-            .replace(Regex("\\*\\*([^*\\n]+)\\*\\*"), "<strong>$1</strong>")
-            .replace(Regex("`([^`\\n]+)`"), "<code>$1</code>")
+        val formattedInline = formatInlineHtml(trimmed)
 
         when {
             trimmed.startsWith("### ") -> {
@@ -220,6 +218,243 @@ private fun saveBytesToDownloads(
     }
 }
 
+private sealed interface PdfBlock {
+    data class Heading(val level: Int, val text: String) : PdfBlock
+    data object Divider : PdfBlock
+    data class Quote(val text: String) : PdfBlock
+    data class ListItem(val marker: String, val text: String, val indentLevel: Int) : PdfBlock
+    data class Table(val headers: List<String>, val rows: List<List<String>>) : PdfBlock
+    data class Paragraph(val text: String) : PdfBlock
+}
+
+private fun parseMarkdownTableRow(line: String): List<String> {
+    val trimmed = line.trim().trim('|')
+    return trimmed.split('|').map {
+        it.trim().replace(Regex("""\s*<br\s*/?>\s*""", RegexOption.IGNORE_CASE), "\n")
+    }
+}
+
+private fun isMarkdownTableSeparator(line: String): Boolean {
+    val trimmed = line.trim()
+    if (!trimmed.contains('|')) return false
+    val stripped = trimmed.replace("|", "").replace("-", "").replace(":", "").replace(" ", "")
+    return stripped.isEmpty() && trimmed.contains('-')
+}
+
+private fun parseMarkdownBlocks(rawMarkdown: String): List<PdfBlock> {
+    val normalized = formatReadableMathAndSymbols(normalizeAiIndonesianText(rawMarkdown))
+        .replace("\r\n", "\n")
+    val lines = normalized.split("\n")
+    val blocks = mutableListOf<PdfBlock>()
+    var i = 0
+
+    while (i < lines.size) {
+        val raw = lines[i]
+        val trimmed = raw.trim()
+
+        if (trimmed.isEmpty()) {
+            i++
+            continue
+        }
+
+        // Markdown table
+        if (trimmed.startsWith("|") && trimmed.endsWith("|") && i + 1 < lines.size && isMarkdownTableSeparator(lines[i + 1])) {
+            val headers = parseMarkdownTableRow(trimmed)
+            val rows = mutableListOf<List<String>>()
+            i += 2
+            while (i < lines.size) {
+                val rTrim = lines[i].trim()
+                if (!rTrim.contains('|') || rTrim.isEmpty()) break
+                if (!isMarkdownTableSeparator(rTrim)) {
+                    val cells = parseMarkdownTableRow(rTrim)
+                    val padded = if (cells.size < headers.size) {
+                        cells + List(headers.size - cells.size) { "" }
+                    } else {
+                        cells.take(headers.size)
+                    }
+                    rows.add(padded)
+                }
+                i++
+            }
+            if (headers.isNotEmpty()) {
+                blocks.add(PdfBlock.Table(headers, rows))
+            }
+            continue
+        }
+
+        // Code block fence -> render lines cleanly as Quote/Code block
+        if (trimmed.startsWith("```")) {
+            val codeLines = mutableListOf<String>()
+            i++
+            while (i < lines.size && !lines[i].trim().startsWith("```")) {
+                codeLines.add(lines[i])
+                i++
+            }
+            if (i < lines.size) i++
+            if (codeLines.isNotEmpty()) {
+                blocks.add(PdfBlock.Quote(codeLines.joinToString("\n")))
+            }
+            continue
+        }
+
+        if (Regex("^[-*_]{3,}$").matches(trimmed)) {
+            blocks.add(PdfBlock.Divider)
+            i++
+            continue
+        }
+
+        when {
+            trimmed.startsWith("### ") -> {
+                blocks.add(PdfBlock.Heading(3, trimmed.removePrefix("### ").trim()))
+                i++
+                continue
+            }
+            trimmed.startsWith("## ") -> {
+                blocks.add(PdfBlock.Heading(2, trimmed.removePrefix("## ").trim()))
+                i++
+                continue
+            }
+            trimmed.startsWith("# ") -> {
+                blocks.add(PdfBlock.Heading(1, trimmed.removePrefix("# ").trim()))
+                i++
+                continue
+            }
+        }
+
+        if (trimmed.startsWith(">")) {
+            val quoteLines = mutableListOf<String>()
+            while (i < lines.size && lines[i].trim().startsWith(">")) {
+                quoteLines.add(lines[i].trim().removePrefix(">").trimStart())
+                i++
+            }
+            blocks.add(PdfBlock.Quote(quoteLines.joinToString("\n")))
+            continue
+        }
+
+        // MCQ option inside AI output (e.g. A. ... / B) ...)
+        val optionMatch = Regex("^([A-Ea-e][.)])\\s+(.+)$").matchEntire(trimmed)
+        if (optionMatch != null) {
+            blocks.add(
+                PdfBlock.ListItem(
+                    marker = optionMatch.groupValues[1].uppercase(Locale.ROOT),
+                    text = optionMatch.groupValues[2].trim(),
+                    indentLevel = 1,
+                )
+            )
+            i++
+            continue
+        }
+
+        // Numbered item (e.g. 1. ... / 2) ...)
+        val numberedMatch = Regex("^(\\d{1,3}[.)])\\s+(.+)$").matchEntire(trimmed)
+        if (numberedMatch != null) {
+            blocks.add(
+                PdfBlock.ListItem(
+                    marker = numberedMatch.groupValues[1],
+                    text = numberedMatch.groupValues[2].trim(),
+                    indentLevel = 0,
+                )
+            )
+            i++
+            continue
+        }
+
+        // Bullet item (- / * / •)
+        val leadingSpaces = raw.indexOfFirst { !it.isWhitespace() }.coerceAtLeast(0)
+        val bulletMatch = Regex("^[-*•]\\s+(.+)$").matchEntire(trimmed)
+        if (bulletMatch != null) {
+            blocks.add(
+                PdfBlock.ListItem(
+                    marker = "•",
+                    text = bulletMatch.groupValues[1].trim(),
+                    indentLevel = if (leadingSpaces >= 2) 1 else 0,
+                )
+            )
+            i++
+            continue
+        }
+
+        // Group consecutive plain paragraph lines until blank or structural marker
+        val paraLines = mutableListOf(trimmed)
+        i++
+        while (i < lines.size) {
+            val nextTrim = lines[i].trim()
+            if (
+                nextTrim.isEmpty() ||
+                nextTrim.startsWith("#") ||
+                nextTrim.startsWith(">") ||
+                nextTrim.startsWith("```") ||
+                (nextTrim.startsWith("|") && nextTrim.endsWith("|")) ||
+                Regex("^[-*_]{3,}$").matches(nextTrim) ||
+                Regex("^[-*•]\\s+.+$").matches(nextTrim) ||
+                Regex("^\\d{1,3}[.)]\\s+.+$").matches(nextTrim) ||
+                Regex("^[A-Ea-e][.)]\\s+.+$").matches(nextTrim)
+            ) {
+                break
+            }
+            paraLines.add(nextTrim)
+            i++
+        }
+        blocks.add(PdfBlock.Paragraph(paraLines.joinToString(" ")))
+    }
+
+    return blocks
+}
+
+private fun buildStyledInlineText(rawText: String, codeColor: Int): CharSequence {
+    val text = rawText
+        .replace(Regex("""\s*<br\s*/?>\s*""", RegexOption.IGNORE_CASE), "\n")
+        .replace(Regex("""\[([^]]+)]\(([^)]+)\)"""), "$1 ($2)")
+    val ssb = SpannableStringBuilder()
+    var i = 0
+    while (i < text.length) {
+        // Bold **...**
+        if (i + 3 < text.length && text[i] == '*' && text[i + 1] == '*') {
+            val end = text.indexOf("**", i + 2)
+            if (end > i + 2) {
+                val startPos = ssb.length
+                val inner = text.substring(i + 2, end)
+                ssb.append(inner)
+                ssb.setSpan(StyleSpan(Typeface.BOLD), startPos, ssb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                i = end + 2
+                continue
+            }
+        }
+        // Inline code `...`
+        if (text[i] == '`') {
+            val end = text.indexOf('`', i + 1)
+            if (end > i + 1) {
+                val startPos = ssb.length
+                ssb.append(text.substring(i + 1, end))
+                ssb.setSpan(TypefaceSpan("monospace"), startPos, ssb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                ssb.setSpan(ForegroundColorSpan(codeColor), startPos, ssb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                i = end + 1
+                continue
+            }
+        }
+        // Italic *...*
+        if (text[i] == '*' && (i + 1 < text.length && text[i + 1] != ' ')) {
+            val end = text.indexOf('*', i + 1)
+            if (end > i + 1) {
+                val startPos = ssb.length
+                ssb.append(text.substring(i + 1, end))
+                ssb.setSpan(StyleSpan(Typeface.ITALIC), startPos, ssb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                i = end + 1
+                continue
+            }
+        }
+        ssb.append(text[i])
+        i++
+    }
+    return ssb
+}
+
+private interface DrawCmd {
+    val height: Float
+    val keepWithNext: Boolean
+    fun draw(canvas: Canvas, topY: Float)
+}
+
 fun exportAiReplyAsPdfToDownloads(
     context: Context,
     markdownContent: String,
@@ -227,91 +462,317 @@ fun exportAiReplyAsPdfToDownloads(
 ): Result<ExportedDocumentResult> = runCatching {
     val docTitle = suggestAiDocumentTitle(markdownContent)
     val fileName = "${sanitizeFileSlug(docTitle)}.pdf"
-    val plainText = markdownToReadablePlainText(markdownContent)
     val dateLabel = SimpleDateFormat("dd MMM yyyy, HH:mm 'WIB'", Locale("id", "ID")).format(Date())
 
     val pageWidth = 595
     val pageHeight = 842
-    val margin = 44f
-    val contentWidth = (pageWidth - margin * 2).toInt()
+    val margin = 40f
+    val footerReserve = 30f
+    val contentWidth = pageWidth - margin * 2
+
+    val primaryBlue = Color.parseColor("#0284C7")
+    val inkDark = Color.parseColor("#0F172A")
+    val inkBody = Color.parseColor("#1E293B")
+    val inkMuted = Color.parseColor("#475569")
+    val borderLight = Color.parseColor("#CBD5E1")
+    val tableHeaderFill = Color.parseColor("#F1F5F9")
+    val quoteFill = Color.parseColor("#F8FAFC")
+    val codeInk = Color.parseColor("#0369A1")
 
     val headerBrandPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#0284C7")
-        textSize = 9.5f
+        color = primaryBlue
+        textSize = 9f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
     val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#0F172A")
-        textSize = 14f
+        color = inkDark
+        textSize = 14.5f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
     val metaPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#475569")
-        textSize = 9f
+        color = inkMuted
+        textSize = 8.5f
     }
-    val dividerPaint = Paint().apply {
-        color = Color.parseColor("#0284C7")
-        strokeWidth = 1.5f
+    val dividerBluePaint = Paint().apply {
+        color = primaryBlue
+        strokeWidth = 1.6f
+    }
+    val rulePaint = Paint().apply {
+        color = borderLight
+        strokeWidth = 0.8f
+    }
+    val quoteBarPaint = Paint().apply {
+        color = primaryBlue
+        strokeWidth = 2.8f
+    }
+    val quoteBgPaint = Paint().apply {
+        color = quoteFill
+        style = Paint.Style.FILL
+    }
+    val tableBorderPaint = Paint().apply {
+        color = borderLight
+        style = Paint.Style.STROKE
+        strokeWidth = 0.8f
+    }
+    val tableHeaderBgPaint = Paint().apply {
+        color = tableHeaderFill
+        style = Paint.Style.FILL
+    }
+    val tableStripeBgPaint = Paint().apply {
+        color = Color.parseColor("#FAFCFF")
+        style = Paint.Style.FILL
+    }
+    val h1Paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = inkDark
+        textSize = 13f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+    val h2Paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = primaryBlue
+        textSize = 11.5f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+    val h3Paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = inkDark
+        textSize = 10.5f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
     val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#1E293B")
-        textSize = 10.5f
+        color = inkBody
+        textSize = 10f
+    }
+    val markerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = inkDark
+        textSize = 10f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+    val tableHeaderTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = inkDark
+        textSize = 9f
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+    val tableCellPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = inkBody
+        textSize = 9f
     }
 
-    val titleLayout = StaticLayout.Builder.obtain(docTitle, 0, docTitle.length, titlePaint, contentWidth)
+    val titleLayout = StaticLayout.Builder.obtain(docTitle, 0, docTitle.length, titlePaint, contentWidth.toInt())
         .setAlignment(Layout.Alignment.ALIGN_NORMAL)
         .setLineSpacing(2f, 1.15f)
         .build()
 
-    val bodyLayout = StaticLayout.Builder.obtain(plainText, 0, plainText.length, bodyPaint, contentWidth)
-        .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-        .setLineSpacing(2f, 1.25f)
-        .build()
+    val page1HeaderHeight = 18f + titleLayout.height + 6f + 16f + 14f
+    val contHeaderHeight = 24f
+    val bottomLimit = pageHeight - margin - footerReserve
 
+    val blocks = parseMarkdownBlocks(markdownContent)
+    val cmds = mutableListOf<DrawCmd>()
+
+    fun makeStatic(text: CharSequence, paint: TextPaint, widthPx: Int, lineMult: Float = 1.24f): StaticLayout {
+        val safeW = widthPx.coerceAtLeast(32)
+        return StaticLayout.Builder.obtain(text, 0, text.length, paint, safeW)
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+            .setLineSpacing(1.5f, lineMult)
+            .build()
+    }
+
+    for (block in blocks) {
+        when (block) {
+            is PdfBlock.Heading -> {
+                val (paint, topPad, bottomPad) = when (block.level) {
+                    1 -> Triple(h1Paint, 8f, 4f)
+                    2 -> Triple(h2Paint, 7f, 3f)
+                    else -> Triple(h3Paint, 5f, 3f)
+                }
+                val styled = buildStyledInlineText(block.text, codeInk)
+                val layout = makeStatic(styled, paint, contentWidth.toInt(), 1.18f)
+                val totalH = topPad + layout.height + bottomPad
+                cmds.add(object : DrawCmd {
+                    override val height = totalH
+                    override val keepWithNext = true
+                    override fun draw(canvas: Canvas, topY: Float) {
+                        canvas.withTranslation(margin, topY + topPad) { layout.draw(this) }
+                    }
+                })
+            }
+
+            is PdfBlock.Divider -> {
+                cmds.add(object : DrawCmd {
+                    override val height = 12f
+                    override val keepWithNext = false
+                    override fun draw(canvas: Canvas, topY: Float) {
+                        canvas.drawLine(margin, topY + 6f, pageWidth - margin, topY + 6f, rulePaint)
+                    }
+                })
+            }
+
+            is PdfBlock.Quote -> {
+                val padH = 10f
+                val padV = 7f
+                val styled = buildStyledInlineText(block.text, codeInk)
+                val layout = makeStatic(styled, bodyPaint, (contentWidth - padH * 2).toInt(), 1.22f)
+                val boxH = layout.height + padV * 2
+                cmds.add(object : DrawCmd {
+                    override val height = boxH + 6f
+                    override val keepWithNext = false
+                    override fun draw(canvas: Canvas, topY: Float) {
+                        canvas.drawRect(margin, topY + 2f, pageWidth - margin, topY + 2f + boxH, quoteBgPaint)
+                        canvas.drawLine(margin + 1.4f, topY + 2f, margin + 1.4f, topY + 2f + boxH, quoteBarPaint)
+                        canvas.withTranslation(margin + padH, topY + 2f + padV) { layout.draw(this) }
+                    }
+                })
+            }
+
+            is PdfBlock.ListItem -> {
+                val baseIndent = margin + (block.indentLevel * 16f)
+                val markerWidth = max(20f, markerPaint.measureText(block.marker) + 7f)
+                val textWidth = (pageWidth - margin - baseIndent - markerWidth).toInt()
+                val styled = buildStyledInlineText(block.text, codeInk)
+                val layout = makeStatic(styled, bodyPaint, textWidth, 1.24f)
+                val rowH = layout.height + 4f
+                cmds.add(object : DrawCmd {
+                    override val height = rowH
+                    override val keepWithNext = false
+                    override fun draw(canvas: Canvas, topY: Float) {
+                        val baseline = topY - layout.getLineAscent(0)
+                        canvas.drawText(block.marker, baseIndent, baseline, markerPaint)
+                        canvas.withTranslation(baseIndent + markerWidth, topY) { layout.draw(this) }
+                    }
+                })
+            }
+
+            is PdfBlock.Table -> {
+                val colCount = block.headers.size.coerceAtLeast(1)
+                val colWidths = FloatArray(colCount) { contentWidth / colCount }
+                if (colCount >= 3 && (block.headers[0].equals("No", ignoreCase = true) || block.headers[0] == "#")) {
+                    val narrowW = 32f
+                    val restW = (contentWidth - narrowW) / (colCount - 1)
+                    colWidths[0] = narrowW
+                    for (c in 1 until colCount) colWidths[c] = restW
+                }
+
+                fun buildTableRowCmd(cells: List<String>, isHeader: Boolean, rowIndex: Int): DrawCmd {
+                    val padX = 5f
+                    val padY = 4f
+                    val cellPaint = if (isHeader) tableHeaderTextPaint else tableCellPaint
+                    val layouts = cells.mapIndexed { idx, txt ->
+                        val styled = buildStyledInlineText(txt, codeInk)
+                        makeStatic(styled, cellPaint, (colWidths[idx] - padX * 2).toInt(), 1.18f)
+                    }
+                    val maxContentH = layouts.maxOfOrNull { it.height.toFloat() } ?: 12f
+                    val rowH = maxContentH + padY * 2
+                    return object : DrawCmd {
+                        override val height = rowH
+                        override val keepWithNext = isHeader
+                        override fun draw(canvas: Canvas, topY: Float) {
+                            when {
+                                isHeader -> canvas.drawRect(margin, topY, margin + contentWidth, topY + rowH, tableHeaderBgPaint)
+                                rowIndex % 2 == 1 -> canvas.drawRect(margin, topY, margin + contentWidth, topY + rowH, tableStripeBgPaint)
+                            }
+                            var xCursor = margin
+                            for (c in 0 until colCount) {
+                                val w = colWidths[c]
+                                canvas.drawRect(xCursor, topY, xCursor + w, topY + rowH, tableBorderPaint)
+                                canvas.withTranslation(xCursor + padX, topY + padY) {
+                                    layouts[c].draw(this)
+                                }
+                                xCursor += w
+                            }
+                        }
+                    }
+                }
+
+                cmds.add(buildTableRowCmd(block.headers, isHeader = true, rowIndex = 0))
+                block.rows.forEachIndexed { rIdx, rowCells ->
+                    cmds.add(buildTableRowCmd(rowCells, isHeader = false, rowIndex = rIdx))
+                }
+                cmds.add(object : DrawCmd {
+                    override val height = 6f
+                    override val keepWithNext = false
+                    override fun draw(canvas: Canvas, topY: Float) = Unit
+                })
+            }
+
+            is PdfBlock.Paragraph -> {
+                val styled = buildStyledInlineText(block.text, codeInk)
+                val layout = makeStatic(styled, bodyPaint, contentWidth.toInt(), 1.26f)
+                cmds.add(object : DrawCmd {
+                    override val height = layout.height + 6f
+                    override val keepWithNext = false
+                    override fun draw(canvas: Canvas, topY: Float) {
+                        canvas.withTranslation(margin, topY) { layout.draw(this) }
+                    }
+                })
+            }
+        }
+    }
+
+    // Phase 1: Paginate DrawCmds cleanly into A4 pages without splitting rows or leaving orphan headings
+    val pages = mutableListOf<List<DrawCmd>>()
+    var currentPageCmds = mutableListOf<DrawCmd>()
+    var currentY = margin + page1HeaderHeight
+
+    fun startNewPage() {
+        pages.add(currentPageCmds)
+        currentPageCmds = mutableListOf()
+        currentY = margin + contHeaderHeight
+    }
+
+    for (idx in cmds.indices) {
+        val cmd = cmds[idx]
+        val nextCmd = cmds.getOrNull(idx + 1)
+        val neededHeight = if (cmd.keepWithNext && nextCmd != null) cmd.height + minOf(nextCmd.height, 44f) else cmd.height
+
+        if (currentPageCmds.isNotEmpty() && currentY + neededHeight > bottomLimit) {
+            startNewPage()
+        }
+        currentPageCmds.add(cmd)
+        currentY += cmd.height
+    }
+    if (currentPageCmds.isNotEmpty() || pages.isEmpty()) {
+        pages.add(currentPageCmds)
+    }
+
+    // Phase 2: Render all pages with header + exact "Halaman X dari Y" footer
+    val totalPages = pages.size
     val pdf = PdfDocument()
     try {
-        var lineIndex = 0
-        var pageNum = 1
-        while (lineIndex < bodyLayout.lineCount || pageNum == 1) {
+        pages.forEachIndexed { pageIdx, pageCmds ->
+            val pageNum = pageIdx + 1
             val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNum).create()
             val page = pdf.startPage(pageInfo)
             val canvas = page.canvas
             var yCursor = margin
 
             if (pageNum == 1) {
-                canvas.drawText("$authorLabel • Kurikulum Merdeka".uppercase(Locale.ROOT), margin, yCursor + 10f, headerBrandPaint)
+                canvas.drawText("$authorLabel • Kurikulum Merdeka".uppercase(Locale.ROOT), margin, yCursor + 9f, headerBrandPaint)
                 yCursor += 18f
-                canvas.withTranslation(margin, yCursor) {
-                    titleLayout.draw(this)
-                }
+                canvas.withTranslation(margin, yCursor) { titleLayout.draw(this) }
                 yCursor += titleLayout.height + 6f
                 canvas.drawText("Dibuat pada $dateLabel", margin, yCursor + 8f, metaPaint)
-                yCursor += 16f
-                canvas.drawLine(margin, yCursor, pageWidth - margin, yCursor, dividerPaint)
-                yCursor += 16f
+                yCursor += 14f
+                canvas.drawLine(margin, yCursor, pageWidth - margin, yCursor, dividerBluePaint)
+                yCursor += 14f
             } else {
-                canvas.drawText("$docTitle (Hal. $pageNum)", margin, yCursor + 8f, metaPaint)
-                yCursor += 22f
+                canvas.drawText("$docTitle", margin, yCursor + 8f, metaPaint)
+                canvas.drawLine(margin, yCursor + 13f, pageWidth - margin, yCursor + 13f, rulePaint)
+                yCursor += contHeaderHeight
             }
 
-            val bottomLimit = pageHeight - margin
-            while (lineIndex < bodyLayout.lineCount) {
-                val lineHeight = (bodyLayout.getLineBottom(lineIndex) - bodyLayout.getLineTop(lineIndex)).toFloat()
-                if (yCursor + lineHeight > bottomLimit) {
-                    break
-                }
-                val start = bodyLayout.getLineStart(lineIndex)
-                val end = bodyLayout.getLineEnd(lineIndex)
-                val lineStr = plainText.substring(start, end).trimEnd('\n')
-                val baseline = yCursor - bodyLayout.getLineAscent(lineIndex)
-                canvas.drawText(lineStr, margin, baseline, bodyPaint)
-                yCursor += lineHeight
-                lineIndex++
+            for (cmd in pageCmds) {
+                cmd.draw(canvas, yCursor)
+                yCursor += cmd.height
             }
+
+            // Footer with page total
+            val footerTop = pageHeight - margin - 14f
+            canvas.drawLine(margin, footerTop, pageWidth - margin, footerTop, rulePaint)
+            canvas.drawText("Akselerasi Edu • Dokumen Asisten AI Resmi", margin, footerTop + 12f, metaPaint)
+            val pageLabel = "Halaman $pageNum dari $totalPages"
+            val pageLabelW = metaPaint.measureText(pageLabel)
+            canvas.drawText(pageLabel, pageWidth - margin - pageLabelW, footerTop + 12f, metaPaint)
 
             pdf.finishPage(page)
-            pageNum++
-            if (lineIndex >= bodyLayout.lineCount) break
         }
 
         val outStream = ByteArrayOutputStream()

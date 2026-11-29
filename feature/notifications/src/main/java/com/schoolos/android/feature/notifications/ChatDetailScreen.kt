@@ -296,7 +296,7 @@ fun ChatDetailScreen(
         Column(
             modifier = modifier
                 .fillMaxSize()
-                .background(if (isDark) Color(0xFF09090B) else Color(0xFFF8FAFC))
+                .background(CosmicBlack)
                 .statusBarsPadding()
                 .padding(24.dp),
             verticalArrangement = Arrangement.Center,
@@ -332,7 +332,7 @@ fun ChatDetailScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(if (isDark) Color(0xFF09090B) else Color(0xFFF8FAFC)),
+            .background(CosmicBlack),
     ) {
         // ── 1. TOP BAR ────────────────────────────────────────────────────
         Column(

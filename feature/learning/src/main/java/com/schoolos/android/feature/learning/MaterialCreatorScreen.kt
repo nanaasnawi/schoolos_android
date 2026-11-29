@@ -414,7 +414,7 @@ fun MaterialCreatorScreen(
 
     val isImeVisible = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
     val isDark = LocalIsDarkTheme.current
-    val pageBg = if (isDark) Color(0xFF09090B) else Color(0xFFF8FAFC)
+    val pageBg = CosmicBlack
     val surfaceBg = if (isDark) Color(0xFF111113) else Color.White
     val surfaceBorder = if (isDark) Color(0xFF232326) else Color(0xFFE2E8F0)
     val subSurfaceBg = if (isDark) Color(0xFF18181B) else Color(0xFFF1F5F9)
@@ -1642,7 +1642,7 @@ private fun MaterialReviewAndPublishScreen(
 ) {
     androidx.activity.compose.BackHandler(onBack = onBackToEdit)
     val isDark = LocalIsDarkTheme.current
-    val pageBg = if (isDark) Color(0xFF09090B) else Color(0xFFF8FAFC)
+    val pageBg = CosmicBlack
     val cardBg = if (isDark) Color(0xFF111113) else Color.White
     val cardBorder = if (isDark) Color(0xFF232326) else Color(0xFFE2E8F0)
     val itemBg = if (isDark) Color(0xFF18181B) else Color(0xFFF1F5F9)

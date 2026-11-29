@@ -22,6 +22,7 @@ data class AssignmentDto(
     @SerialName("teacher_name") val teacherName: String? = null,
     val questions: List<AssignmentQuestionDto> = emptyList(),
     @SerialName("release_at") val releaseAt: String? = null,
+    @SerialName("thumbnail_url") val thumbnailUrl: String? = null,
     @SerialName("has_game_questions") val hasGameQuestions: Boolean = false,
     @SerialName("total_students") val totalStudents: Int? = null,
     @SerialName("submitted_count") val submittedCount: Int? = null,

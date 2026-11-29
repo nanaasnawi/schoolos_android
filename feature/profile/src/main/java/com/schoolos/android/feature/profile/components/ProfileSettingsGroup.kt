@@ -17,9 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -55,7 +52,7 @@ fun ProfileSettingsGroup(
     val textTertiary = if (isDark) Color(0xFF71717A) else Color(0xFF94A3B8)
     val innerCardBorder = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
 
-    val neonBlue = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+    val neonBlue = StudentNeon
     val neonAmber = if (isDark) Color(0xFFF59E0B) else Color(0xFFD97706)
     val neonSuccess = if (isDark) Color(0xFF10B981) else Color(0xFF059669)
     val neonError = if (isDark) Color(0xFFEF4444) else Color(0xFFDC2626)
@@ -74,7 +71,7 @@ fun ProfileSettingsGroup(
         )
 
         Surface(
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(18.dp),
             color = cardBg,
             border = BorderStroke(1.dp, cardBorder),
             modifier = Modifier.fillMaxWidth()
@@ -106,7 +103,9 @@ fun ProfileSettingsGroup(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = if (isDarkTheme) Icons.Default.DarkMode else Icons.Default.LightMode,
+                            painter = painterResource(
+                                id = if (isDarkTheme) CoreR.drawable.ic_modern_moon else CoreR.drawable.ic_modern_sun
+                            ),
                             contentDescription = null,
                             tint = neonAmber,
                             modifier = Modifier.size(20.dp),

@@ -63,12 +63,10 @@ fun ProfileHeaderCard(
     modifier: Modifier = Modifier,
 ) {
     val isDark = LocalIsDarkTheme.current
-    val cardBg = if (isDark) Color(0xFF111113) else Color.White
-    val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
-    val textPrimary = if (isDark) Color(0xFFF4F4F5) else Color(0xFF0F172A)
-    val textSecondary = if (isDark) Color(0xFFA1A1AA) else Color(0xFF64748B)
+    val textPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
     val textTertiary = if (isDark) Color(0xFF71717A) else Color(0xFF94A3B8)
-    val innerCardBorder = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
+    val innerCardBorder = if (isDark) Color(0xFF262830) else Color(0xFFE2E8F0)
 
     val roleLabel = resolveRoleDisplay(user?.role, schoolName, isFormalUpper = true)
     val avatarDrawableRes = when {
@@ -77,11 +75,23 @@ fun ProfileHeaderCard(
         else -> CoreR.drawable.ic_modern_graduation
     }
 
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = cardBg,
-        border = BorderStroke(1.dp, cardBorder),
-        modifier = modifier.fillMaxWidth()
+    val heroLightGradient = when {
+        isTeacher -> listOf(Color(0xFFFFFFFF), Color(0xFFF0FDF4), Color(0xFFDCFCE7))
+        isParent -> listOf(Color(0xFFFFFFFF), Color(0xFFFFF1F2), Color(0xFFFFE4E6))
+        else -> listOf(Color(0xFFFFFFFF), Color(0xFFF1F6FF), Color(0xFFE3ECFF))
+    }
+    val heroLightBorder = when {
+        isTeacher -> Color(0xFFBBF7D0)
+        isParent -> Color(0xFFFECDD3)
+        else -> Color(0xFFDCE8FF)
+    }
+
+    ExecutiveHeroSurface(
+        modifier = modifier.fillMaxWidth(),
+        accentColor = roleNeon,
+        lightGradientColors = heroLightGradient,
+        lightBorderColor = heroLightBorder,
+        cornerRadius = 24.dp,
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             // ── Top label row ──────────────────────────────────────────────
@@ -94,21 +104,21 @@ fun ProfileHeaderCard(
                     text = "IDENTITAS PENGGUNA",
                     color = textTertiary,
                     fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.6.sp,
                     maxLines = 1,
                 )
                 // Role pill
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = roleNeon.copy(alpha = if (isDark) 0.15f else 0.10f),
-                    border = BorderStroke(0.5.dp, roleNeon.copy(alpha = if (isDark) 0.40f else 0.25f))
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isDark) Color(0xFF1B1D24) else Color.White,
+                    border = BorderStroke(0.8.dp, if (isDark) Color(0xFF2A2D37) else roleNeon.copy(alpha = 0.25f))
                 ) {
                     Text(
                         text = roleLabel,
                         color = roleNeon,
                         fontSize = 10.5.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         letterSpacing = 0.3.sp,
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                     )
@@ -310,15 +320,15 @@ private fun ProfileInfoPill(
     modifier: Modifier = Modifier,
 ) {
     val isDark = LocalIsDarkTheme.current
-    val innerCardBg = if (isDark) Color(0xFF161618) else Color(0xFFF8FAFC)
-    val innerCardBorder = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
-    val textPrimary = if (isDark) Color(0xFFF4F4F5) else Color(0xFF0F172A)
-    val textTertiary = if (isDark) Color(0xFF71717A) else Color(0xFF94A3B8)
+    val innerCardBg = if (isDark) Color(0xFF16171C) else Color.White
+    val innerCardBorder = if (isDark) Color(0xFF262830) else Color(0xFFE2E8F0)
+    val textPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val textTertiary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
 
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = innerCardBg,
-        border = BorderStroke(0.5.dp, innerCardBorder),
+        border = BorderStroke(0.8.dp, innerCardBorder),
         modifier = modifier
     ) {
         Column(

@@ -1,65 +1,81 @@
 package com.schoolos.android.feature.home
 
-import com.schoolos.android.core.R as CoreR
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.automirrored.outlined.Assignment
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material.icons.filled.AccessTime as FilledAccessTime
-import androidx.compose.material.icons.filled.Campaign as FilledCampaign
-import androidx.compose.material.icons.automirrored.filled.Assignment as FilledAssignment
-import androidx.compose.material.icons.automirrored.filled.MenuBook as FilledMenuBook
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Campaign
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.School
+import androidx.compose.material.icons.outlined.SupervisorAccount
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.schoolos.android.core.R as CoreR
 import com.schoolos.android.core.auth.isPkbmInstitution
-import com.schoolos.android.core.designsystem.*
+import com.schoolos.android.core.designsystem.ExecutiveSectionHeader
+import com.schoolos.android.core.designsystem.LocalIsDarkTheme
+import com.schoolos.android.core.designsystem.NeonError
+import com.schoolos.android.core.designsystem.NeonWarning
+import com.schoolos.android.core.designsystem.StudentNeon
+import com.schoolos.android.core.designsystem.TeacherNeon
 import com.schoolos.android.domain.model.AcademicClass
+import com.schoolos.android.domain.model.ActivityTrendPoint
+import com.schoolos.android.domain.model.AnomalySeverity
 import com.schoolos.android.domain.model.Assignment
 import com.schoolos.android.domain.model.GtkSupervisionOverview
 import com.schoolos.android.domain.model.LearningSession
 import com.schoolos.android.domain.model.Notification
 import com.schoolos.android.domain.model.SchoolHealthMetrics
-import com.schoolos.android.domain.model.SchoolStabilityLevel
+import java.util.Locale
+import kotlin.math.roundToInt
 
 private fun isUuid(str: String?): Boolean {
     if (str.isNullOrBlank()) return false
-    val clean = str.trim()
-    return clean.length >= 32 && clean.contains("-")
+    return str.contains("-") && str.length >= 32
 }
 
-private fun formatClassName(raw: String?, fallback: String = "Kelas"): String {
-    if (raw.isNullOrBlank() || raw == "-" || isUuid(raw)) {
-        return fallback
-    }
+private fun formatClassName(raw: String?, fallback: String = "Semua Rombel"): String {
+    if (raw.isNullOrBlank() || raw == "-" || isUuid(raw)) return fallback
     val clean = raw.trim()
     return if (clean.startsWith("Kelas", ignoreCase = true) ||
         clean.startsWith("Paket", ignoreCase = true) ||
@@ -71,176 +87,189 @@ private fun formatClassName(raw: String?, fallback: String = "Kelas"): String {
     }
 }
 
-private fun formatHourMinute(raw: String?): String? {
-    if (raw.isNullOrBlank()) return null
-    val trimmed = raw.trim()
-    if (trimmed.matches(Regex("""^\d{1,2}:\d{2}(:\d{2})?$"""))) {
-        val parts = trimmed.split(":")
-        val h = parts[0].toIntOrNull() ?: return null
-        val m = parts[1].toIntOrNull() ?: return null
-        return String.format(java.util.Locale.US, "%02d.%02d", h, m)
-    }
-    if (trimmed.contains(" ") && trimmed.length >= 16) {
-        val timePart = trimmed.substringAfter(" ").trim()
-        if (timePart.matches(Regex("""^\d{1,2}:\d{2}(:\d{2})?$"""))) {
-            val parts = timePart.split(":")
-            val h = parts[0].toIntOrNull()
-            val m = parts[1].toIntOrNull()
-            if (h != null && m != null) {
-                return String.format(java.util.Locale.US, "%02d.%02d", h, m)
-            }
-        }
-    }
-    return try {
-        val instant = java.time.Instant.parse(trimmed)
-        val zdt = instant.atZone(java.time.ZoneId.of("Asia/Jakarta"))
-        String.format(java.util.Locale.US, "%02d.%02d", zdt.hour, zdt.minute)
-    } catch (_: Exception) {
-        try {
-            val zdt = java.time.ZonedDateTime.parse(trimmed).withZoneSameInstant(java.time.ZoneId.of("Asia/Jakarta"))
-            String.format(java.util.Locale.US, "%02d.%02d", zdt.hour, zdt.minute)
-        } catch (_: Exception) {
-            null
-        }
-    }
-}
-
 fun LazyListScope.principalContent(
     onNavigateToSessions: () -> Unit,
-    onNavigateToSessionDetail: (String) -> Unit = {},
+    onNavigateToSessionDetail: (String) -> Unit,
     onNavigateToAssignments: () -> Unit,
     onNavigateToQuizzes: () -> Unit,
     onNavigateToGrades: () -> Unit,
     onNavigateToNotifications: () -> Unit,
     onNavigateToBroadcastCenter: () -> Unit,
-    onNavigateToLearning: () -> Unit = {},
+    onNavigateToLearning: () -> Unit,
     onNavigateToRombelStudents: (String) -> Unit = {},
     onNavigateToTeacherStaffSupervision: () -> Unit = {},
     onNavigateToAiChat: () -> Unit = {},
-    principalName: String = "",
-    schoolClasses: List<AcademicClass> = emptyList(),
-    totalStudentsCount: String = "0",
-    todaySessions: List<LearningSession> = emptyList(),
-    teacherAssignments: List<Assignment> = emptyList(),
+    principalName: String,
+    schoolClasses: List<AcademicClass>,
+    totalStudentsCount: String,
+    todaySessions: List<LearningSession>,
+    teacherAssignments: List<Assignment>,
     assignmentsReadyToGrade: List<Assignment> = emptyList(),
-    teacherAnnouncements: List<Notification> = emptyList(),
-    pendingAssignmentsCount: String = "0",
-    materialsCount: String = "0",
-    scheduleCount: String = "0",
+    teacherAnnouncements: List<Notification>,
+    pendingAssignmentsCount: String,
+    materialsCount: String,
+    scheduleCount: String,
     quizzesCount: String = "0",
     schoolHealthMetrics: SchoolHealthMetrics? = null,
     gtkSupervisionOverview: GtkSupervisionOverview? = null,
     schoolName: String = "",
 ) {
-    val isPkbm = isPkbmInstitution(schoolName)
-    val principalRole = "Kepala Sekolah"
-    val greetingSubtitle = if (isPkbm) {
-        "Pantau operasional PKBM, keaktifan tutor, dan mutu pembelajaran hari ini."
-    } else {
-        "Pantau operasional sekolah, keaktifan guru, dan mutu pembelajaran hari ini."
-    }
+    val isPkbm = isPkbmInstitution(schoolName) ||
+        schoolClasses.any { it.name.contains("Paket", ignoreCase = true) }
+    val studentWord = if (isPkbm) "Warga Belajar" else "Siswa"
+    val teacherWord = if (isPkbm) "Tutor" else "Guru"
+    val totalRombelCount = schoolHealthMetrics?.totalClasses?.takeIf { it > 0 } ?: schoolClasses.size
+    val resolvedStudentsCount = schoolHealthMetrics?.totalActiveStudents?.takeIf { it > 0 }?.toString()
+        ?: totalStudentsCount.ifBlank { "0" }
 
-    // ── 0. KARTU SAPAAN (SAMA DENGAN PORTAL SISWA) ──────────────────────────
-    item {
-        StudentGreetingHeroCard(
-            studentName = principalName.ifBlank { principalRole },
-            studentClass = principalRole,
-            studentNisn = "",
-            streakDays = 0,
-            subtitle = greetingSubtitle,
-            showStreak = false,
+    // ── 1. EDITORIAL HERO GREETING CARD ──────────────────────────────────────
+    item(key = "principal-hero") {
+        StaffHeroBannerCard(
+            displayName = principalName,
+            fallbackName = "Kepala Sekolah",
+            roleBadgeLabel = if (isPkbm) "PIMPINAN PKBM" else "KEPALA SEKOLAH",
+            contextIdentifier = schoolName.ifBlank { if (isPkbm) "Satuan Pendidikan Nonformal" else "Manajemen Sekolah" },
+            subtitle = "Pantau kehadiran, kinerja $teacherWord & tendik, serta mutu pembelajaran aktif.",
+            primaryPillLabel = "$totalRombelCount Rombel • $resolvedStudentsCount $studentWord",
+            primaryPillAccent = PortalPalette.staffAccent(),
+            onPrimaryPillClick = { onNavigateToRombelStudents("SUPERVISION") },
+            secondaryPillLabel = "$scheduleCount sesi hari ini",
+            secondaryPillAccent = PortalPalette.skyAccent(),
+            onSecondaryPillClick = onNavigateToSessions,
         )
     }
 
-    // ── 0.5. EARLY WARNING DISPOSISI (HANYA MUNCUL JIKA ADA ANOMALI RIIL) ────────
+    // ── 2. 4-ICON QUICK ACTION DOCK (IDENTIK STUDENT HOME) ───────────────────
+    item(key = "principal-quick-actions") {
+        val actions = listOf(
+            PortalQuickAction(
+                label = "Tugas",
+                sub = "$pendingAssignmentsCount Aktif",
+                iconRes = CoreR.drawable.ic_modern_tasks,
+                accent = PortalPalette.skyAccent(),
+                onClick = onNavigateToAssignments,
+            ),
+            PortalQuickAction(
+                label = "Kuis & Ujian",
+                sub = "$quizzesCount CBT",
+                iconRes = CoreR.drawable.ic_modern_quiz,
+                accent = PortalPalette.staffAccent(),
+                onClick = onNavigateToQuizzes,
+            ),
+            PortalQuickAction(
+                label = "Materi",
+                sub = "$materialsCount Modul",
+                iconRes = CoreR.drawable.ic_modern_book,
+                accent = PortalPalette.indigoAccent(),
+                onClick = onNavigateToLearning,
+            ),
+            PortalQuickAction(
+                label = "Buku Nilai",
+                sub = "Leger Sekolah",
+                iconRes = CoreR.drawable.ic_modern_grades,
+                accent = PortalPalette.amberAccent(),
+                onClick = onNavigateToGrades,
+            ),
+        )
+        PortalQuickActionsRow(actions = actions)
+    }
+
+    // ── 3. EXECUTIVE COMMAND STRIP (AI ANALITIK & MAKLUMAT) ──────────────────
+    item(key = "principal-command-strip") {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            StaffCommandTile(
+                title = "AI Analitik",
+                subtitle = "Wawasan & risiko",
+                accent = PortalPalette.staffAccent(),
+                customImageRes = CoreR.drawable.mascot_akselerasi_edu,
+                onClick = onNavigateToAiChat,
+                modifier = Modifier.weight(1f),
+            )
+            StaffCommandTile(
+                title = "Kirim Siaran",
+                subtitle = "Maklumat resmi",
+                accent = PortalPalette.skyAccent(),
+                icon = Icons.Outlined.Campaign,
+                onClick = onNavigateToBroadcastCenter,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+
+    // ── 4. TOP PRIORITY ALERTS (ANOMALI & TUGAS SIAP DINILAI) ────────────────
     val topAnomaly = schoolHealthMetrics?.anomalies?.firstOrNull()
     if (topAnomaly != null) {
-        item {
+        item(key = "principal-anomaly") {
+            val isCritical = topAnomaly.severity == AnomalySeverity.HIGH
+            val tint = if (isCritical) NeonError else NeonWarning
             val isDark = LocalIsDarkTheme.current
-            val cardBg = if (isDark) Color(0xFF111113) else Color.White
-            val textPrimary = if (isDark) Color.White else Color(0xFF0F172A)
-            val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(cardBg)
-                    .border(1.dp, NeonWarning.copy(alpha = 0.5f), RoundedCornerShape(22.dp))
-                    .clickable(onClick = onNavigateToBroadcastCenter)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+            Surface(
+                onClick = onNavigateToBroadcastCenter,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = if (isDark) tint.copy(alpha = 0.08f) else tint.copy(alpha = 0.07f),
+                border = BorderStroke(1.dp, tint.copy(alpha = 0.40f)),
+                shadowElevation = 0.dp,
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(tint.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(NeonWarning.copy(alpha = 0.15f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.WarningAmber,
-                                contentDescription = null,
-                                tint = NeonWarning,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = topAnomaly.title,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = "Ketuk untuk terbitkan maklumat / disposisi kepala sekolah",
-                                fontSize = 11.sp,
-                                color = textSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Outlined.WarningAmber,
+                            contentDescription = null,
+                            tint = tint,
+                            modifier = Modifier.size(19.dp),
+                        )
                     }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Text(
-                            text = "Disposisi",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = NeonWarning,
+                            text = topAnomaly.title,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PortalPalette.textPrimary(),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
-                            contentDescription = null,
-                            tint = NeonWarning,
-                            modifier = Modifier.size(13.dp),
+                        Text(
+                            text = topAnomaly.description,
+                            fontSize = 11.5.sp,
+                            lineHeight = 15.sp,
+                            color = PortalPalette.textSecondary(),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
             }
         }
     }
 
-    // ── 0.6. EARLY WARNING TUGAS SIAP DINILAI ──────────────────────────────────
     if (assignmentsReadyToGrade.isNotEmpty()) {
-        item {
-            GradingReadyWarningCard(
+        item(key = "principal-grading-warning") {
+            UnifiedGradingWarningCard(
                 readyAssignments = assignmentsReadyToGrade,
                 isPrincipal = true,
                 onClick = onNavigateToAssignments,
@@ -248,1595 +277,468 @@ fun LazyListScope.principalContent(
         }
     }
 
-    // ── AKSES UTAMA (KOMPONEN SAMA DENGAN PORTAL SISWA) ──────────────────────
-    item {
-        HomeAksesUtamaSectionHeader()
-    }
-
-    item {
-        val isDark = LocalIsDarkTheme.current
-        val cardBg = if (isDark) Color(0xFF111113) else Color.White
-        val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
-        val textPrimary = if (isDark) Color.White else Color(0xFF0F172A)
-        val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
-
-        val tugasBadgeBg = if (isDark) Color(0xFF0C243B) else Color(0xFFE0F2FE)
-        val tugasColor = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
-        val kuisBadgeBg = if (isDark) Color(0xFF0A2B1D) else Color(0xFFDCFCE7)
-        val kuisColor = if (isDark) Color(0xFF34D399) else Color(0xFF16A34A)
-        val materiBadgeBg = if (isDark) Color(0xFF261447) else Color(0xFFF3E8FF)
-        val materiColor = if (isDark) Color(0xFFA78BFA) else Color(0xFF9333EA)
-        val memoBadgeBg = if (isDark) Color(0xFF31220A) else Color(0xFFFEF3C7)
-        val memoColor = if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
-
-        val actualAssignmentCount = pendingAssignmentsCount.toIntOrNull() ?: teacherAssignments.size
-        val assBadge = if (actualAssignmentCount > 0) "$actualAssignmentCount Tugas" else "Aktif"
-        val quizBadge = if (quizzesCount.isNotBlank() && quizzesCount != "0") "$quizzesCount Kuis" else "CBT Online"
-        val materiBadge = if (materialsCount.isNotBlank() && materialsCount != "0") "$materialsCount Modul" else "Modul"
-
+    // ── 5. JADWAL SEKOLAH HARI INI ───────────────────────────────────────────
+    item(key = "principal-today-schedule") {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                HomeMenuGridCard(
-                    modifier = Modifier.weight(1f),
-                    title = "Tugas Sekolah",
-                    subtitle = if (isPkbm) "Pantau penugasan mandiri dari para tutor" else "Pantau penugasan mandiri dari para guru",
-                    badgeText = assBadge,
-                    badgeBg = tugasBadgeBg,
-                    badgeColor = tugasColor,
-                    icon = Icons.AutoMirrored.Filled.FilledAssignment,
-                    iconCircleBg = tugasBadgeBg,
-                    iconTint = tugasColor,
-                    actionText = "Pantau Tugas",
-                    cardBg = cardBg,
-                    cardBorder = cardBorder,
-                    textPrimary = textPrimary,
-                    textSecondary = textSecondary,
-                    onClick = onNavigateToAssignments,
-                )
-                HomeMenuGridCard(
-                    modifier = Modifier.weight(1f),
-                    title = "Kuis & Ujian",
-                    subtitle = "Token ujian, jadwal sesi & pantau proktor CBT",
-                    badgeText = quizBadge,
-                    badgeBg = kuisBadgeBg,
-                    badgeColor = kuisColor,
-                    icon = Icons.Filled.FilledAccessTime,
-                    iconCircleBg = kuisBadgeBg,
-                    iconTint = kuisColor,
-                    actionText = "Pantau Ujian",
-                    cardBg = cardBg,
-                    cardBorder = cardBorder,
-                    textPrimary = textPrimary,
-                    textSecondary = textSecondary,
-                    onClick = onNavigateToQuizzes,
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                HomeMenuGridCard(
-                    modifier = Modifier.weight(1f),
-                    title = "Materi Belajar",
-                    subtitle = if (isPkbm) "Modul & bahan ajar yang diunggah tutor" else "Modul & bahan ajar yang diunggah guru",
-                    badgeText = materiBadge,
-                    badgeBg = materiBadgeBg,
-                    badgeColor = materiColor,
-                    icon = Icons.AutoMirrored.Filled.FilledMenuBook,
-                    iconCircleBg = materiBadgeBg,
-                    iconTint = materiColor,
-                    actionText = "Lihat Materi",
-                    cardBg = cardBg,
-                    cardBorder = cardBorder,
-                    textPrimary = textPrimary,
-                    textSecondary = textSecondary,
-                    onClick = onNavigateToLearning,
-                )
-                HomeMenuGridCard(
-                    modifier = Modifier.weight(1f),
-                    title = "Maklumat & Memo",
-                    subtitle = "Terbitkan instruksi resmi kepala sekolah",
-                    badgeText = "Broadcast",
-                    badgeBg = memoBadgeBg,
-                    badgeColor = memoColor,
-                    icon = Icons.Filled.FilledCampaign,
-                    iconCircleBg = memoBadgeBg,
-                    iconTint = memoColor,
-                    actionText = "Buat Maklumat",
-                    cardBg = cardBg,
-                    cardBorder = cardBorder,
-                    textPrimary = textPrimary,
-                    textSecondary = textSecondary,
-                    onClick = onNavigateToBroadcastCenter,
-                )
-            }
+            ExecutiveSectionHeader(
+                title = "Jadwal sekolah hari ini",
+                subtitle = "$scheduleCount sesi KBM terdaftar",
+                actionText = "Lihat semua",
+                accentColor = PortalPalette.staffAccent(),
+                onActionClick = onNavigateToSessions,
+            )
+            StaffTodayScheduleCard(
+                todaySessions = todaySessions,
+                emptyMessage = "Tidak ada sesi pembelajaran terjadwal hari ini.",
+                accentColor = PortalPalette.staffAccent(),
+                subtitleBuilder = { session ->
+                    val cls = formatClassName(session.className, fallback = "Rombel Umum")
+                    val room = session.room?.takeIf { it.isNotBlank() && !isUuid(it) }
+                    val teacher = session.teacherName?.takeIf { it.isNotBlank() }
+                    listOfNotNull(cls, teacher, room).joinToString(" • ")
+                },
+                onSessionClick = onNavigateToSessionDetail,
+            )
         }
     }
 
-    // ── 0.8. DEDICATED EXECUTIVE AI ANALITIK KEPALA SEKOLAH (REAL-TIME INTELLIGENCE) ──
-    item {
-        val isDark = LocalIsDarkTheme.current
-        val cardBg = if (isDark) Color(0xFF111113) else Color.White
-        val innerCardBg = if (isDark) Color(0xFF1B1B1E) else Color(0xFFF8FAFC)
-        val innerCardBorder = if (isDark) Color(0xFF2E2E32) else Color(0xFFE2E8F0)
-        val textPrimary = if (isDark) Color.White else Color(0xFF0F172A)
-        val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
-        val principalAccent = Color(0xFF8B5CF6) // Executive Violet
+    // ── 6. SUPERVISI SEKOLAH (ROMBEL, GTK, BUKU NILAI) ───────────────────────
+    item(key = "principal-supervision-header") {
+        ExecutiveSectionHeader(
+            title = "Supervisi sekolah",
+            subtitle = "Pantauan rombel, kinerja pendidik & leger",
+            accentColor = PortalPalette.staffAccent(),
+        )
+    }
 
-        val hasData = schoolHealthMetrics != null && schoolHealthMetrics.hasRealData
-        val attendance = if (hasData && schoolHealthMetrics.attendanceRate > 0) "${schoolHealthMetrics.attendanceRate.toInt()}%" else "—"
+    item(key = "principal-rombel-supervision") {
+        PrincipalRombelSupervisionCard(
+            totalRombel = totalRombelCount,
+            totalStudents = resolvedStudentsCount,
+            studentWord = studentWord,
+            healthMetrics = schoolHealthMetrics,
+            onClick = { onNavigateToRombelStudents("SUPERVISION") },
+        )
+    }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(cardBg)
-                .border(
-                    width = 1.2.dp,
-                    color = principalAccent.copy(alpha = if (isDark) 0.45f else 0.35f),
-                    shape = RoundedCornerShape(22.dp)
+    item(key = "principal-gtk-supervision") {
+        PrincipalGtkSupervisionCard(
+            overview = gtkSupervisionOverview,
+            teacherWord = teacherWord,
+            totalActiveTeachersFallback = schoolHealthMetrics?.totalActiveTeachers ?: 0,
+            onClick = onNavigateToTeacherStaffSupervision,
+        )
+    }
+
+    item(key = "principal-gradebook-card") {
+        PrincipalGradebookSummaryCard(
+            materialsCount = materialsCount,
+            quizzesCount = quizzesCount,
+            pendingAssignmentsCount = pendingAssignmentsCount,
+            masteryRate = schoolHealthMetrics?.academicMasteryRate ?: 0.0,
+            hasRealData = schoolHealthMetrics?.hasRealData == true,
+            onClick = onNavigateToGrades,
+        )
+    }
+
+    // ── 7. MONITORING TUGAS TERBARU ──────────────────────────────────────────
+    item(key = "principal-assignments-header") {
+        ExecutiveSectionHeader(
+            title = "Monitoring tugas",
+            subtitle = if (teacherAssignments.isNotEmpty()) "${teacherAssignments.size} penugasan aktif" else "Penugasan & evaluasi guru",
+            actionText = "Lihat semua",
+            accentColor = PortalPalette.staffAccent(),
+            onActionClick = onNavigateToAssignments,
+        )
+    }
+
+    if (teacherAssignments.isEmpty()) {
+        item(key = "principal-assignments-empty") {
+            Surface(
+                onClick = onNavigateToAssignments,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = PortalPalette.cardBg(),
+                border = BorderStroke(1.dp, PortalPalette.cardBorder()),
+                shadowElevation = 0.dp,
+            ) {
+                Text(
+                    text = "Belum ada penugasan aktif dari pendidik.",
+                    fontSize = 12.5.sp,
+                    color = PortalPalette.textSecondary(),
+                    modifier = Modifier.padding(16.dp),
                 )
-                .clickable { onNavigateToAiChat() }
-                .padding(16.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                // Header with Mascot and NVIDIA tag
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(CircleShape)
-                                .background(principalAccent.copy(alpha = 0.15f))
-                                .border(1.dp, principalAccent.copy(alpha = 0.4f), CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Image(
-                                painter = painterResource(id = CoreR.drawable.mascot_akselerasi_edu),
-                                contentDescription = "AI Analitik Kepala Sekolah",
-                                modifier = Modifier.size(30.dp),
-                                contentScale = ContentScale.Fit
-                            )
-                        }
-
-                        Column {
-                            Text(
-                                text = "AI Analitik Kepala Sekolah",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = textPrimary,
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = "Analisis instan keaktifan guru, tugas, kuis, & mutu rombel",
-                                fontSize = 11.sp,
-                                color = textSecondary,
-                            )
-                        }
-                    }
-
-                }
-
-                // Live Snapshot metrics row
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(innerCardBg)
-                        .border(1.dp, innerCardBorder, RoundedCornerShape(14.dp))
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceAround,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    MicroHealthStat(
-                        label = if (isPkbm) "Modul Tutor" else "Modul Guru",
-                        value = if (materialsCount.isNotBlank()) materialsCount else "0",
-                        accent = NeonSuccess,
-                    )
-                    Box(modifier = Modifier.width(1.dp).height(20.dp).background(innerCardBorder))
-                    MicroHealthStat(
-                        label = "Tugas Aktif",
-                        value = if (pendingAssignmentsCount.isNotBlank()) pendingAssignmentsCount else "0",
-                        accent = TeacherNeon,
-                    )
-                    Box(modifier = Modifier.width(1.dp).height(20.dp).background(innerCardBorder))
-                    MicroHealthStat(
-                        label = "Kuis CBT",
-                        value = if (quizzesCount.isNotBlank()) quizzesCount else "0",
-                        accent = NeonBlue,
-                    )
-                    Box(modifier = Modifier.width(1.dp).height(20.dp).background(innerCardBorder))
-                    MicroHealthStat(
-                        label = "Kehadiran",
-                        value = attendance,
-                        accent = principalAccent,
-                    )
-                }
-
-                // Quick-Action Chips
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    item {
-                        PrincipalAiQuickChip(
-                            icon = Icons.AutoMirrored.Outlined.Assignment,
-                            label = "Keaktifan Guru & Modul",
-                            accent = TeacherNeon,
-                            onClick = onNavigateToAiChat,
-                        )
-                    }
-                    item {
-                        PrincipalAiQuickChip(
-                            icon = Icons.Outlined.Quiz,
-                            label = "Rekap Tugas & Kuis CBT",
-                            accent = NeonBlue,
-                            onClick = onNavigateToAiChat,
-                        )
-                    }
-                    item {
-                        PrincipalAiQuickChip(
-                            icon = Icons.Outlined.WarningAmber,
-                            label = "Deteksi Siswa At-Risk",
-                            accent = NeonWarning,
-                            onClick = onNavigateToAiChat,
-                        )
-                    }
-                    item {
-                        PrincipalAiQuickChip(
-                            icon = Icons.Outlined.Insights,
-                            label = "Ketercapaian KKTP",
-                            accent = principalAccent,
-                            onClick = onNavigateToAiChat,
-                        )
-                    }
-                }
             }
+        }
+    } else {
+        items(teacherAssignments.take(3), key = { "p-task-${it.id}" }) { assignment ->
+            StaffAssignmentOverviewCard(
+                assignment = assignment,
+                showTeacherName = true,
+                onClick = onNavigateToAssignments,
+            )
         }
     }
 
-    // ── 1. PRINCIPAL COMMAND HERO (PEMANTAUAN SELURUH ROMBEL PKBM) ─────────
-    item {
-        val isDark = LocalIsDarkTheme.current
-        val cardBg = if (isDark) Color(0xFF111113) else Color.White
-        val cardBorder = if (isDark) Color(0xFF232326) else Color(0xFFE2E8F0)
-        val innerCardBg = if (isDark) Color(0xFF1B1B1E) else Color(0xFFF8FAFC)
-        val innerCardBorder = if (isDark) Color(0xFF2E2E32) else Color(0xFFE2E8F0)
-        val textPrimary = if (isDark) Color.White else Color(0xFF0F172A)
-        val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+    // ── 8. TREN AKTIVITAS MINGGUAN SEKOLAH ───────────────────────────────────
+    item(key = "principal-charts-header") {
+        ExecutiveSectionHeader(
+            title = "Aktivitas mingguan",
+            subtitle = "Statistik partisipasi 7 hari terakhir",
+            accentColor = PortalPalette.staffAccent(),
+        )
+    }
 
-        val classCount = if (schoolClasses.isNotEmpty()) schoolClasses.size else schoolHealthMetrics?.totalClasses ?: 0
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(cardBg)
-                .border(1.dp, cardBorder, RoundedCornerShape(22.dp))
-                .clickable { onNavigateToRombelStudents("SUPERVISION") }
-                .padding(16.dp),
+    item(key = "principal-teacher-chart") {
+        PrincipalTeacherWeeklyActivityCard(
+            healthMetrics = schoolHealthMetrics,
+            gtkOverview = gtkSupervisionOverview,
+            teacherWord = teacherWord,
+            onClick = onNavigateToTeacherStaffSupervision,
+        )
+    }
+
+    item(key = "principal-student-chart") {
+        PrincipalStudentWeeklyActivityCard(
+            healthMetrics = schoolHealthMetrics,
+            totalStudentsCount = resolvedStudentsCount,
+            studentWord = studentWord,
+            onClick = { onNavigateToRombelStudents("SUPERVISION") },
+        )
+    }
+
+    // ── 9. PENGUMUMAN & MAKLUMAT TERBARU ─────────────────────────────────────
+    if (teacherAnnouncements.isNotEmpty()) {
+        item(key = "principal-announcements-header") {
+            ExecutiveSectionHeader(
+                title = "Maklumat & notifikasi",
+                actionText = "Lihat semua",
+                accentColor = PortalPalette.staffAccent(),
+                onActionClick = onNavigateToNotifications,
+            )
+        }
+        items(teacherAnnouncements.take(2), key = { "p-ann-${it.id}" }) { note ->
+            StaffAnnouncementRowCard(
+                notification = note,
+                onClick = onNavigateToNotifications,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PrincipalRombelSupervisionCard(
+    totalRombel: Int,
+    totalStudents: String,
+    studentWord: String,
+    healthMetrics: SchoolHealthMetrics?,
+    onClick: () -> Unit,
+) {
+    val accent = PortalPalette.staffAccent()
+    val attendanceStr = if (healthMetrics != null && healthMetrics.hasRealData) {
+        "${healthMetrics.attendanceRate.roundToInt()}%"
+    } else {
+        "—"
+    }
+    val complianceRate = ((healthMetrics?.complianceRate ?: 0.0).coerceIn(0.0, 100.0) / 100.0).toFloat()
+
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = PortalPalette.cardBg(),
+        border = BorderStroke(1.dp, PortalPalette.cardBorder()),
+        shadowElevation = 0.dp,
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(TeacherNeon.copy(alpha = 0.12f))
-                            .border(0.5.dp, TeacherNeon.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(accent.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = if (isPkbm) "PENGAWASAN ROMBEL PKBM" else "PENGAWASAN ROMBEL",
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TeacherNeon,
-                            letterSpacing = 0.5.sp,
-                        )
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
-                        Text(
-                            text = "Buka Rombel",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = TeacherNeon,
-                        )
                         Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                            imageVector = Icons.Outlined.Groups,
                             contentDescription = null,
-                            tint = TeacherNeon,
-                            modifier = Modifier.size(12.dp),
+                            tint = accent,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            text = "Rombel & Peserta Didik",
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PortalPalette.textPrimary(),
+                        )
+                        Text(
+                            text = "Pantauan presensi & profil rombel",
+                            fontSize = 11.sp,
+                            color = PortalPalette.textSecondary(),
                         )
                     }
                 }
+                Text(
+                    text = "Kelola ›",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = accent,
+                )
+            }
 
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                StaffMetricTile(
+                    label = "Total Rombel",
+                    value = "$totalRombel",
+                    modifier = Modifier.weight(1f),
+                )
+                StaffMetricTile(
+                    label = studentWord,
+                    value = totalStudents,
+                    valueColor = accent,
+                    modifier = Modifier.weight(1f),
+                )
+                StaffMetricTile(
+                    label = "Kehadiran",
+                    value = attendanceStr,
+                    valueColor = PortalPalette.skyAccent(),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            if (healthMetrics != null && healthMetrics.hasRealData) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "Kepatuhan KBM & Absensi",
+                            fontSize = 11.sp,
+                            color = PortalPalette.textSecondary(),
+                        )
+                        Text(
+                            text = "${healthMetrics.complianceRate.roundToInt()}%",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = accent,
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { complianceRate },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(3.dp)),
+                        color = accent,
+                        trackColor = PortalPalette.innerBorder(),
+                        strokeCap = StrokeCap.Round,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PrincipalGtkSupervisionCard(
+    overview: GtkSupervisionOverview?,
+    teacherWord: String,
+    totalActiveTeachersFallback: Int,
+    onClick: () -> Unit,
+) {
+    val accent = PortalPalette.skyAccent()
+    val totalTeachers = overview?.totalTeachers?.takeIf { it > 0 } ?: totalActiveTeachersFallback
+    val activeTeachers = overview?.activeTeachersCount?.takeIf { it > 0 } ?: totalActiveTeachersFallback
+    val avgScore = overview?.averagePerformanceScore ?: 0
+    val needsCoaching = overview?.needsCoachingCount ?: 0
+
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = PortalPalette.cardBg(),
+        border = BorderStroke(1.dp, PortalPalette.cardBorder()),
+        shadowElevation = 0.dp,
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(innerCardBg)
-                            .border(1.dp, innerCardBorder, RoundedCornerShape(12.dp)),
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(accent.copy(alpha = 0.12f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.SupervisorAccount,
                             contentDescription = null,
-                            tint = textPrimary,
-                            modifier = Modifier.size(22.dp),
+                            tint = accent,
+                            modifier = Modifier.size(18.dp),
                         )
                     }
-
-                    Spacer(Modifier.width(12.dp))
-
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
-                            text = if (isPkbm) "Supervisi $classCount Rombel PKBM" else "Supervisi $classCount Rombel",
-                            fontSize = 15.sp,
+                            text = "Kinerja $teacherWord & Tendik",
+                            fontSize = 14.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            color = PortalPalette.textPrimary(),
                         )
-                        Spacer(Modifier.height(2.dp))
                         Text(
-                            text = if (isPkbm) {
-                                "Akses rekapitulasi data Warga Belajar, keaktifan belajar, dan progres modul"
-                            } else {
-                                "Akses rekapitulasi data Siswa, keaktifan belajar, dan progres materi"
-                            },
-                            fontSize = 11.5.sp,
-                            color = textSecondary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    // ── 1.5. SUPERVISI GURU / TUTOR & TENAGA KEPENDIDIKAN (GTK EXECUTIVE) ──
-    item {
-        val isDark = LocalIsDarkTheme.current
-        val cardBg = if (isDark) Color(0xFF111113) else Color.White
-        val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
-        val innerCardBg = if (isDark) Color(0xFF1B1B1E) else Color(0xFFF8FAFC)
-        val innerCardBorder = if (isDark) Color(0xFF2E2E32) else Color(0xFFE2E8F0)
-        val textPrimary = if (isDark) Color.White else Color(0xFF0F172A)
-        val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
-        val gtkAccent = if (isDark) NeonBlue else Color(0xFF0284C7)
-
-        val teacherTotal = gtkSupervisionOverview?.totalTeachers?.takeIf { it > 0 }
-            ?: schoolHealthMetrics?.totalActiveTeachers ?: 0
-        val staffTotal = gtkSupervisionOverview?.totalStaff ?: 0
-        val productiveTeachers = gtkSupervisionOverview?.productiveTeachersCount ?: 0
-        val needsCoaching = gtkSupervisionOverview?.needsCoachingCount ?: 0
-        val avgScore = gtkSupervisionOverview?.averagePerformanceScore ?: 0
-        val gtkLoaded = gtkSupervisionOverview != null && (teacherTotal > 0 || staffTotal > 0)
-
-        val titleText = when {
-            teacherTotal > 0 && staffTotal > 0 ->
-                if (isPkbm) "Supervisi $teacherTotal Tutor & $staffTotal Tendik" else "Supervisi $teacherTotal Guru & $staffTotal Tendik"
-            teacherTotal > 0 ->
-                if (isPkbm) "Supervisi $teacherTotal Tutor & Tendik PKBM" else "Supervisi $teacherTotal Guru & Tendik"
-            else ->
-                if (isPkbm) "Supervisi Tutor & Tendik" else "Supervisi Guru & Tendik"
-        }
-
-        val subtitleText = if (gtkLoaded) {
-            if (needsCoaching > 0) {
-                "$productiveTeachers tutor produktif • $needsCoaching perlu pembinaan • Skor rata-rata $avgScore/100"
-            } else {
-                "$productiveTeachers pendidik produktif • $staffTotal tendik aktif • Skor rata-rata $avgScore/100"
-            }
-        } else {
-            if (isPkbm) {
-                "Pantau profil GTK, produktivitas modul tutor, tugas, kuis & data tendik"
-            } else {
-                "Pantau profil GTK, kinerja mengajar guru, tugas, kuis & data tendik"
-            }
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(cardBg)
-                .border(1.dp, cardBorder, RoundedCornerShape(22.dp))
-                .clickable(onClick = onNavigateToTeacherStaffSupervision)
-                .padding(16.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(gtkAccent.copy(alpha = 0.12f))
-                            .border(0.5.dp, gtkAccent.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                    ) {
-                        Text(
-                            text = if (isPkbm) "SUPERVISI TUTOR & TENDIK" else "SUPERVISI GURU & TENDIK",
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = gtkAccent,
-                            letterSpacing = 0.5.sp,
-                        )
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
-                        Text(
-                            text = "Lihat GTK",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = gtkAccent,
-                        )
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
-                            contentDescription = null,
-                            tint = gtkAccent,
-                            modifier = Modifier.size(12.dp),
-                        )
-                    }
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(innerCardBg)
-                            .border(1.dp, innerCardBorder, RoundedCornerShape(12.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Badge,
-                            contentDescription = null,
-                            tint = textPrimary,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-
-                    Spacer(Modifier.width(12.dp))
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = titleText,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = subtitleText,
-                            fontSize = 11.5.sp,
-                            color = textSecondary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-
-                if (gtkLoaded) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(innerCardBg)
-                            .border(1.dp, innerCardBorder, RoundedCornerShape(12.dp))
-                            .padding(horizontal = 12.dp, vertical = 9.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        MicroHealthStat(
-                            label = if (isPkbm) "Tutor" else "Guru",
-                            value = "$teacherTotal",
-                            accent = gtkAccent,
-                        )
-                        Box(modifier = Modifier.width(1.dp).height(18.dp).background(innerCardBorder))
-                        MicroHealthStat(
-                            label = "Tendik",
-                            value = "$staffTotal",
-                            accent = TeacherNeon,
-                        )
-                        Box(modifier = Modifier.width(1.dp).height(18.dp).background(innerCardBorder))
-                        MicroHealthStat(
-                            label = "Produktif",
-                            value = "$productiveTeachers",
-                            accent = NeonSuccess,
-                        )
-                        Box(modifier = Modifier.width(1.dp).height(18.dp).background(innerCardBorder))
-                        MicroHealthStat(
-                            label = "Perlu Bina",
-                            value = "$needsCoaching",
-                            accent = if (needsCoaching > 0) NeonWarning else textSecondary,
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    // ── 4. JADWAL MENGAJAR / PELAJARAN HARI INI (UNIFIED DESIGN SAMA DENGAN PORTAL SISWA) ──
-    item {
-        HomeTodayScheduleCard(
-            todaySessions = todaySessions,
-            onNavigateToSessions = onNavigateToSessions,
-            onNavigateToSessionDetail = onNavigateToSessionDetail,
-            cardTitle = "Jadwal Mengajar Hari Ini",
-            subtitleBuilder = { session ->
-                val sessionClass = formatClassName(session.className ?: session.room)
-                val tutor = session.teacherName?.trim().orEmpty()
-                if (tutor.isNotBlank()) "$sessionClass • $tutor" else sessionClass
-            },
-        )
-    }
-
-    // ── 5. MONITORING PENUGASAN WARGA BELAJAR ──────────────────────────────────
-    if (teacherAssignments.isNotEmpty()) {
-        item {
-            PrincipalSectionHeader(
-                title = "Monitoring Tugas Warga Belajar",
-                subtitle = "Rekapitulasi status pengumpulan & tenggat tugas",
-                count = pendingAssignmentsCount.toIntOrNull() ?: teacherAssignments.size,
-                actionLabel = "Lihat Semua",
-                onActionClick = onNavigateToAssignments,
-            )
-        }
-
-        items(teacherAssignments.take(3), key = { "assign-${it.id}" }) { assignment ->
-            PrincipalAssignmentItemCard(
-                assignment = assignment,
-                onClick = onNavigateToAssignments
-            )
-        }
-    }
-
-    // ── 5.5. WIDGET BUKU NILAI & LEGER SISWA (PINDAH DARI BOTTOM NAV) ────────
-    item {
-        val isDark = LocalIsDarkTheme.current
-        val cardBg = if (isDark) Color(0xFF111113) else Color.White
-        val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
-        val innerBg = if (isDark) Color(0xFF161618) else Color(0xFFF8FAFC)
-        val innerBorder = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
-        val textPrimary = if (isDark) Color(0xFFF4F4F5) else Color(0xFF0F172A)
-        val textSecondary = if (isDark) Color(0xFFA1A1AA) else Color(0xFF64748B)
-        val textTertiary = if (isDark) Color(0xFF71717A) else Color(0xFF94A3B8)
-        val emeraldFg = if (isDark) Color(0xFF34D399) else Color(0xFF10B981)
-        val emeraldBg = if (isDark) Color(0xFF0A2B1D) else Color(0xFFDCFCE7)
-
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PrincipalSectionHeader(
-                title = "Buku Nilai & Leger Siswa",
-                subtitle = "Standar Kurikulum Merdeka (Kemendikdasmen RI)",
-                actionLabel = "Buka Leger",
-                onActionClick = onNavigateToGrades,
-            )
-
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onNavigateToGrades),
-                shape = RoundedCornerShape(22.dp),
-                color = cardBg,
-                border = BorderStroke(1.dp, cardBorder),
-                shadowElevation = 0.dp,
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    // Header Row with Badge
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(emeraldBg)
-                                    .border(1.dp, emeraldFg.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = CoreR.drawable.ic_modern_grades),
-                                    contentDescription = null,
-                                    tint = emeraldFg,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            }
-                            Column {
-                                Text(
-                                    text = "Buku Nilai (Teacher Gradebook)",
-                                    fontSize = 14.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = textPrimary,
-                                )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = if (isPkbm) "Asesmen Sumatif & Evaluasi KKTP PKBM" else "Asesmen Sumatif & Evaluasi KKTP",
-                                    fontSize = 11.sp,
-                                    color = textSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = emeraldBg,
-                            border = BorderStroke(1.dp, emeraldFg.copy(alpha = 0.35f)),
-                        ) {
-                            Text(
-                                text = "Skema ATS & SAS",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = emeraldFg,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                            )
-                        }
-                    }
-
-                    // Metric Strip: Total Siswa, Rombel Aktif, Kategori
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Surface(
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp),
-                            color = innerBg,
-                            border = BorderStroke(1.dp, innerBorder),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Text(
-                                    text = totalStudentsCount.ifBlank { "0" },
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = textPrimary,
-                                )
-                                Text(
-                                    text = "Peserta Didik",
-                                    fontSize = 10.5.sp,
-                                    color = textTertiary,
-                                )
-                            }
-                        }
-
-                        Surface(
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp),
-                            color = innerBg,
-                            border = BorderStroke(1.dp, innerBorder),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                val classCount = if (schoolClasses.isNotEmpty()) schoolClasses.size.toString() else "Semua"
-                                Text(
-                                    text = classCount,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = emeraldFg,
-                                )
-                                Text(
-                                    text = "Rombel / Kelas",
-                                    fontSize = 10.5.sp,
-                                    color = textTertiary,
-                                )
-                            }
-                        }
-
-                        Surface(
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp),
-                            color = innerBg,
-                            border = BorderStroke(1.dp, innerBorder),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(vertical = 10.dp, horizontal = 10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Text(
-                                    text = "KKTP",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7),
-                                )
-                                Text(
-                                    text = "Skema B Murni",
-                                    fontSize = 10.5.sp,
-                                    color = textTertiary,
-                                )
-                            }
-                        }
-                    }
-
-                    // Action Footer
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        color = innerBg,
-                        border = BorderStroke(1.dp, innerBorder),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "Akses Rekap Nilai & Leger Lengkap",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = textPrimary,
-                            )
-                            Icon(
-                                painter = painterResource(id = CoreR.drawable.ic_modern_chevron_right),
-                                contentDescription = null,
-                                tint = textTertiary,
-                                modifier = Modifier.size(13.dp),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // ── 6. GRAFIK KEAKTIFAN GURU 1 MINGGU (REAL-TIME LINE CHART) ──────────────
-    item {
-        PrincipalTeacherWeeklyActivityCard(
-            metrics = schoolHealthMetrics,
-            isPkbm = isPkbm,
-            sessionsCount = todaySessions.size,
-        )
-    }
-
-    // ── 7. GRAFIK KEAKTIFAN MURID 1 MINGGU (REAL-TIME ROUNDED BAR CHART) ──────
-    item {
-        PrincipalStudentWeeklyActivityCard(
-            metrics = schoolHealthMetrics,
-            assignmentsCount = teacherAssignments.size,
-            totalStudents = totalStudentsCount,
-            isPkbm = isPkbm,
-        )
-    }
-
-    item {
-        Spacer(Modifier.height(24.dp))
-    }
-}
-
-@Composable
-private fun PrincipalAiQuickChip(
-    icon: ImageVector,
-    label: String,
-    accent: Color,
-    onClick: () -> Unit,
-) {
-    val isDark = LocalIsDarkTheme.current
-    val innerCardBg = if (isDark) Color(0xFF1B1B1E) else Color(0xFFF8FAFC)
-    val innerCardBorder = if (isDark) Color(0xFF2E2E32) else Color(0xFFE2E8F0)
-    val textPrimary = if (isDark) Color.White else Color(0xFF0F172A)
-
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(innerCardBg)
-            .border(1.dp, innerCardBorder, RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = accent,
-            modifier = Modifier.size(14.dp),
-        )
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
-            color = textPrimary,
-        )
-    }
-}
-
-@Composable
-private fun MicroHealthStat(
-    label: String,
-    value: String,
-    accent: Color,
-) {
-    val isDark = LocalIsDarkTheme.current
-    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
-
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = value,
-            fontSize = 13.5.sp,
-            fontWeight = FontWeight.Bold,
-            color = accent,
-        )
-        Spacer(Modifier.height(1.dp))
-        Text(
-            text = label,
-            fontSize = 10.sp,
-            color = textSecondary,
-        )
-    }
-}
-
-@Composable
-private fun PrincipalSectionHeader(
-    title: String,
-    subtitle: String = "",
-    count: Int? = null,
-    actionLabel: String? = null,
-    onActionClick: (() -> Unit)? = null,
-) {
-    val isDark = LocalIsDarkTheme.current
-    val innerCardBg = if (isDark) Color(0xFF1B1B1E) else Color(0xFFF8FAFC)
-    val innerCardBorder = if (isDark) Color(0xFF2E2E32) else Color(0xFFE2E8F0)
-    val textPrimary = if (isDark) Color.White else Color(0xFF0F172A)
-    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
-    val textTertiary = if (isDark) Color(0xFF64748B) else Color(0xFF94A3B8)
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 2.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(
-            modifier = Modifier.weight(1f, fill = false),
-            verticalArrangement = Arrangement.spacedBy(1.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    text = title,
-                    fontSize = 15.sp,
-                    lineHeight = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = textPrimary,
-                )
-                if (count != null && count > 0) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(innerCardBg)
-                            .border(1.dp, innerCardBorder, RoundedCornerShape(6.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    ) {
-                        Text(
-                            text = "$count",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = textSecondary,
-                        )
-                    }
-                }
-            }
-            if (subtitle.isNotBlank()) {
-                Text(
-                    text = subtitle,
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
-                    color = textTertiary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-
-        if (actionLabel != null && onActionClick != null) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onActionClick)
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                Text(
-                    text = actionLabel,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = TeacherNeon,
-                )
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
-                    contentDescription = null,
-                    tint = TeacherNeon,
-                    modifier = Modifier.size(12.dp),
-                )
-            }
-        }
-    }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// REDESIGNED JADWAL & MONITORING TUGAS ITEM CARDS
-// ─────────────────────────────────────────────────────────────────────────────
-
-@Composable
-private fun PrincipalSessionItemCard(
-    session: LearningSession,
-    onClick: () -> Unit,
-) {
-    val isDark = LocalIsDarkTheme.current
-    val cardBg = if (isDark) Color(0xFF111113) else Color.White
-    val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
-    val textPrimary = if (isDark) Color.White else Color(0xFF0F172A)
-    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
-    val textTertiary = if (isDark) Color(0xFF64748B) else Color(0xFF94A3B8)
-
-    val isLive = session.status.equals("active", ignoreCase = true)
-    val sessionClass = formatClassName(session.className ?: session.room)
-    val startHour = formatHourMinute(session.startTime)
-        ?: formatHourMinute(session.scheduledAt)
-        ?: formatHourMinute(session.startedAt)
-        ?: "07.30"
-    val endHour = formatHourMinute(session.endTime)
-        ?: formatHourMinute(session.endedAt)
-        ?: "09.00"
-
-    val subjectName = session.subjectName?.ifBlank { "Modul Pembelajaran" } ?: "Modul Pembelajaran"
-    val iconBg = if (isLive) {
-        if (isDark) Color(0xFF0A2B1D) else Color(0xFFDCFCE7)
-    } else {
-        if (isDark) Color(0xFF0C243B) else Color(0xFFE0F2FE)
-    }
-    val iconTint = if (isLive) {
-        if (isDark) Color(0xFF34D399) else Color(0xFF16A34A)
-    } else {
-        if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(cardBg)
-            .border(
-                1.dp,
-                if (isLive) iconTint.copy(alpha = 0.55f) else cardBorder,
-                RoundedCornerShape(20.dp)
-            )
-            .clickable(onClick = onClick)
-            .padding(14.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            // Leading Icon Container
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(iconBg)
-                    .border(0.5.dp, iconTint.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = if (isLive) Icons.Outlined.PlayCircleOutline else Icons.Outlined.School,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-
-            // Middle Information
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = subjectName,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (isLive) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(iconTint.copy(alpha = 0.16f))
-                                .border(0.5.dp, iconTint.copy(alpha = 0.4f), RoundedCornerShape(6.dp))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(iconTint)
-                                )
-                                Text(
-                                    text = "LIVE",
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = iconTint,
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(4.dp))
-
-                // Rombel & Tutor info row
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(if (isDark) Color(0xFF1E1B4B) else Color(0xFFEEF2FF))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = sessionClass,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isDark) Color(0xFFA5B4FC) else Color(0xFF4F46E5),
-                        )
-                    }
-
-                    Text(
-                        text = session.teacherName ?: "Tutor Pengampu",
-                        fontSize = 11.5.sp,
-                        color = textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                Spacer(Modifier.height(4.dp))
-
-                // Time info
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Schedule,
-                        contentDescription = null,
-                        tint = textTertiary,
-                        modifier = Modifier.size(12.dp)
-                    )
-                    Text(
-                        text = "$startHour - $endHour WIB",
-                        fontSize = 11.sp,
-                        color = textTertiary,
-                    )
-                }
-            }
-
-            // Trailing Chevron Box
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(if (isDark) Color(0xFF1B1B1E) else Color(0xFFF1F5F9)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
-                    contentDescription = null,
-                    tint = textSecondary,
-                    modifier = Modifier.size(13.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PrincipalAssignmentItemCard(
-    assignment: Assignment,
-    onClick: () -> Unit,
-) {
-    val isDark = LocalIsDarkTheme.current
-    val cardBg = if (isDark) Color(0xFF111113) else Color.White
-    val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
-    val textPrimary = if (isDark) Color.White else Color(0xFF0F172A)
-    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
-    val textTertiary = if (isDark) Color(0xFF64748B) else Color(0xFF94A3B8)
-
-    val emeraldFg = if (isDark) Color(0xFF34D399) else Color(0xFF16A34A)
-    val statusMeta = resolveAssignmentStatusMeta(assignment = assignment, activeAccentColor = emeraldFg)
-    val iconTint = if (statusMeta.isAttentionRequired) statusMeta.color else if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
-    val iconBg = if (statusMeta.isAttentionRequired) statusMeta.color.copy(alpha = if (isDark) 0.16f else 0.12f) else if (isDark) Color(0xFF0C243B) else Color(0xFFE0F2FE)
-
-    val subjectLabel = assignment.subjectName?.ifBlank { "Modul" } ?: "Modul"
-    val classLabel = formatClassName(assignment.className, "Semua Rombel")
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(cardBg)
-            .border(1.dp, cardBorder, RoundedCornerShape(20.dp))
-            .clickable(onClick = onClick)
-            .padding(14.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            // Leading Icon Container
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(iconBg)
-                    .border(0.5.dp, iconTint.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.Assignment,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-
-            // Middle Column
-            Column(modifier = Modifier.weight(1f)) {
-                // Subject & Class Chips
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(if (isDark) Color(0xFF0A2B1D) else Color(0xFFDCFCE7))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = subjectLabel,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isDark) Color(0xFF34D399) else Color(0xFF16A34A),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(if (isDark) Color(0xFF261447) else Color(0xFFF3E8FF))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = classLabel,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isDark) Color(0xFFA78BFA) else Color(0xFF9333EA),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(5.dp))
-
-                Text(
-                    text = assignment.title.ifBlank { "Tugas Warga Belajar" },
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = textPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-
-                Spacer(Modifier.height(4.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(statusMeta.color.copy(alpha = if (isDark) 0.18f else 0.12f))
-                            .border(0.6.dp, statusMeta.color.copy(alpha = 0.35f), RoundedCornerShape(5.dp))
-                            .padding(horizontal = 5.dp, vertical = 1.dp),
-                    ) {
-                        Text(
-                            text = statusMeta.label,
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = statusMeta.color,
-                            maxLines = 1,
-                        )
-                    }
-
-                    val subSuffix = when {
-                        assignment.totalStudents > 0 -> " • ${assignment.submittedCount}/${assignment.totalStudents}"
-                        assignment.submittedCount > 0 -> " • ${assignment.submittedCount} Kumpul"
-                        else -> ""
-                    }
-                    Text(
-                        text = "${statusMeta.dueLine}$subSuffix",
-                        fontSize = 10.5.sp,
-                        color = if (statusMeta.isAttentionRequired) statusMeta.color else textTertiary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-
-            // Trailing Chevron Box
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(if (isDark) Color(0xFF1B1B1E) else Color(0xFFF1F5F9)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
-                    contentDescription = null,
-                    tint = textSecondary,
-                    modifier = Modifier.size(13.dp),
-                )
-            }
-        }
-    }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 6. REAL-TIME WEEKLY LINE CHART: KEAKTIFAN GURU (7 HARI)
-// ─────────────────────────────────────────────────────────────────────────────
-
-@Composable
-private fun PrincipalTeacherWeeklyActivityCard(
-    metrics: SchoolHealthMetrics? = null,
-    isPkbm: Boolean = false,
-    sessionsCount: Int = 0,
-) {
-    val isDark = LocalIsDarkTheme.current
-    val cardBg = if (isDark) Color(0xFF111113) else Color.White
-    val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
-    val textPrimary = if (isDark) Color.White else Color(0xFF0F172A)
-    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
-    val textTertiary = if (isDark) Color(0xFF64748B) else Color(0xFF94A3B8)
-    val innerCardBg = if (isDark) Color(0xFF161618) else Color(0xFFF8FAFC)
-    val innerCardBorder = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
-
-    val emerald = if (isDark) Color(0xFF10B981) else Color(0xFF059669)
-
-    // Data points & Days from real metrics
-    val rawTrends = metrics?.teacherWeeklyTrend.orEmpty()
-    val fallbackDays = listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min")
-    val days = if (rawTrends.isNotEmpty()) rawTrends.map { it.day } else fallbackDays
-
-    val hasTeacherActivity = (metrics?.totalScheduledSessions ?: 0) > 0 ||
-        (metrics?.completedSessionsCount ?: 0) > 0 ||
-        (metrics?.totalActiveTeachers ?: 0) > 0 ||
-        sessionsCount > 0 ||
-        (rawTrends.isNotEmpty() && rawTrends.any { it.value > 0f })
-
-    val compliancePct = if (hasTeacherActivity) {
-        metrics?.complianceRate ?: 0.0
-    } else {
-        0.0
-    }
-
-    val dataPoints = if (rawTrends.isNotEmpty()) {
-        rawTrends.map { it.value }
-    } else {
-        val baseVal = if (hasTeacherActivity) (compliancePct.toFloat()).coerceIn(0f, 100f) else 0f
-        if (baseVal > 0f) {
-            List(7) { baseVal }
-        } else {
-            List(7) { 0f }
-        }
-    }
-
-    val maxVal = dataPoints.maxOrNull() ?: 0f
-    val peakIndex = if (maxVal > 0f) dataPoints.indexOfFirst { it == maxVal } else -1
-
-    val avgKeaktifanStr = if (compliancePct > 0.0) {
-        String.format(java.util.Locale.US, "%.1f%%", compliancePct)
-    } else {
-        "0%"
-    }
-
-    val onTimeStr = if (metrics != null && metrics.totalScheduledSessions > 0) {
-        val pct = (metrics.completedSessionsCount * 100 / metrics.totalScheduledSessions).coerceIn(0, 100)
-        "$pct%"
-    } else if (metrics != null && metrics.overdueSessionsCount == 0 && metrics.totalActiveTeachers > 0) {
-        "100%"
-    } else if (sessionsCount > 0) {
-        "100%"
-    } else {
-        "0%"
-    }
-
-    val teacherHadirStr = if (metrics != null && metrics.totalActiveTeachers > 0) {
-        "${metrics.totalActiveTeachers} Aktif"
-    } else if (sessionsCount > 0) {
-        "$sessionsCount Sesi"
-    } else {
-        "0 Hadir"
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(cardBg)
-            .border(1.dp, cardBorder, RoundedCornerShape(22.dp))
-            .padding(16.dp),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(emerald.copy(alpha = 0.15f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.ShowChart,
-                            contentDescription = null,
-                            tint = emerald,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-
-                    Column {
-                        Text(
-                            text = if (isPkbm) "Tren Keaktifan Tutor (7 Hari)" else "Tren Keaktifan Guru (7 Hari)",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = textPrimary,
-                        )
-                        Spacer(Modifier.height(1.dp))
-                        Text(
-                            text = if (isPkbm) {
-                                "Monitoring presensi, unggah modul & review tugas"
-                            } else {
-                                "Monitoring presensi, unggah materi & review tugas"
-                            },
+                            text = "Produktivitas modul, tugas & pengajaran",
                             fontSize = 11.sp,
-                            color = textTertiary,
+                            color = PortalPalette.textSecondary(),
                         )
                     }
                 }
+                Text(
+                    text = "Detail ›",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PortalPalette.staffAccent(),
+                )
             }
 
-            // Stat Summary Strip
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                PrincipalMicroMetric(
+                StaffMetricTile(
+                    label = "$teacherWord Aktif",
+                    value = if (totalTeachers > 0) "$activeTeachers/$totalTeachers" else "—",
+                    valueColor = PortalPalette.staffAccent(),
                     modifier = Modifier.weight(1f),
-                    label = "Rerata Keaktifan",
-                    value = avgKeaktifanStr,
-                    color = emerald,
-                    innerCardBg = innerCardBg,
-                    innerCardBorder = innerCardBorder,
-                    textSecondary = textSecondary,
                 )
-                PrincipalMicroMetric(
+                StaffMetricTile(
+                    label = "Skor Rata2",
+                    value = if (avgScore > 0) "$avgScore" else "—",
+                    valueColor = accent,
                     modifier = Modifier.weight(1f),
-                    label = "Sesi Tepat Waktu",
-                    value = onTimeStr,
-                    color = Color(0xFF38BDF8),
-                    innerCardBg = innerCardBg,
-                    innerCardBorder = innerCardBorder,
-                    textSecondary = textSecondary,
                 )
-                PrincipalMicroMetric(
+                StaffMetricTile(
+                    label = "Pembinaan",
+                    value = "$needsCoaching",
+                    valueColor = if (needsCoaching > 0) NeonWarning else PortalPalette.textPrimary(),
                     modifier = Modifier.weight(1f),
-                    label = if (isPkbm) "Tutor Hadir" else "Guru Hadir",
-                    value = teacherHadirStr,
-                    color = Color(0xFFA78BFA),
-                    innerCardBg = innerCardBg,
-                    innerCardBorder = innerCardBorder,
-                    textSecondary = textSecondary,
                 )
             }
+        }
+    }
+}
 
-            Spacer(Modifier.height(4.dp))
-
-            // Smooth Line Chart Canvas
+@Composable
+private fun PrincipalGradebookSummaryCard(
+    materialsCount: String,
+    quizzesCount: String,
+    pendingAssignmentsCount: String,
+    masteryRate: Double,
+    hasRealData: Boolean,
+    onClick: () -> Unit,
+) {
+    val accent = PortalPalette.staffAccent()
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = PortalPalette.cardBg(),
+        border = BorderStroke(1.dp, PortalPalette.cardBorder()),
+        shadowElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(125.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(innerCardBg)
-                    .border(0.5.dp, innerCardBorder, RoundedCornerShape(14.dp))
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(PortalPalette.amberAccent().copy(alpha = 0.13f)),
+                contentAlignment = Alignment.Center,
             ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val w = size.width
-                    val h = size.height
-                    val n = dataPoints.size
-                    val stepX = if (n > 1) w / (n - 1) else w
-                    val minY = 0f
-                    val maxY = 100f
-                    val range = maxY - minY
-
-                    // Guidelines
-                    val lineCount = 3
-                    for (i in 0..lineCount) {
-                        val y = h * (i.toFloat() / lineCount)
-                        drawLine(
-                            color = innerCardBorder,
-                            start = androidx.compose.ui.geometry.Offset(0f, y),
-                            end = androidx.compose.ui.geometry.Offset(w, y),
-                            strokeWidth = 1f,
-                        )
-                    }
-
-                    // Compute points
-                    val points = dataPoints.mapIndexed { idx, value ->
-                        val x = idx * stepX
-                        val normalized = ((value - minY) / range).coerceIn(0f, 1f)
-                        val y = h - (normalized * (h * 0.75f)) - (h * 0.12f)
-                        androidx.compose.ui.geometry.Offset(x, y)
-                    }
-
-                    // Build smooth cubic bezier path
-                    val path = Path()
-                    val fillPath = Path()
-
-                    points.forEachIndexed { i, pt ->
-                        if (i == 0) {
-                            path.moveTo(pt.x, pt.y)
-                            fillPath.moveTo(pt.x, h)
-                            fillPath.lineTo(pt.x, pt.y)
-                        } else {
-                            val prev = points[i - 1]
-                            val cx = (prev.x + pt.x) / 2f
-                            path.cubicTo(cx, prev.y, cx, pt.y, pt.x, pt.y)
-                            fillPath.cubicTo(cx, prev.y, cx, pt.y, pt.x, pt.y)
-                        }
-                    }
-
-                    fillPath.lineTo(points.last().x, h)
-                    fillPath.close()
-
-                    // Draw gradient area
-                    drawPath(
-                        path = fillPath,
-                        brush = Brush.verticalGradient(
-                            listOf(emerald.copy(alpha = 0.35f), emerald.copy(alpha = 0.02f))
-                        )
-                    )
-
-                    // Draw smooth curve stroke
-                    drawPath(
-                        path = path,
-                        color = emerald,
-                        style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
-                    )
-
-                    // Draw node circles
-                    points.forEachIndexed { idx, pt ->
-                        val isPeak = idx == peakIndex
-                        drawCircle(
-                            color = if (isPeak) emerald.copy(alpha = 0.35f) else emerald.copy(alpha = 0.15f),
-                            radius = if (isPeak) 7.dp.toPx() else 4.dp.toPx(),
-                            center = pt
-                        )
-                        drawCircle(
-                            color = emerald,
-                            radius = if (isPeak) 4.5.dp.toPx() else 3.dp.toPx(),
-                            center = pt
-                        )
-                        drawCircle(
-                            color = Color.White,
-                            radius = 2.dp.toPx(),
-                            center = pt
-                        )
-                    }
-                }
+                Icon(
+                    imageVector = Icons.Outlined.School,
+                    contentDescription = null,
+                    tint = PortalPalette.amberAccent(),
+                    modifier = Modifier.size(20.dp),
+                )
             }
 
-            // Days Label Row
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                days.forEachIndexed { idx, day ->
-                    val isPeak = idx == peakIndex
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "Buku Nilai & Leger Sekolah",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PortalPalette.textPrimary(),
+                )
+                Text(
+                    text = "$materialsCount Modul • $quizzesCount Kuis CBT • $pendingAssignmentsCount Tugas",
+                    fontSize = 11.5.sp,
+                    color = PortalPalette.textSecondary(),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Column(horizontalAlignment = Alignment.End) {
+                if (hasRealData) {
+                    Text(
+                        text = "${masteryRate.roundToInt()}%",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = accent,
+                    )
+                    Text(
+                        text = "Tuntas KKTP",
+                        fontSize = 10.sp,
+                        color = PortalPalette.textSecondary(),
+                    )
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = day,
-                            fontSize = 11.sp,
-                            fontWeight = if (isPeak) FontWeight.ExtraBold else FontWeight.Medium,
-                            color = if (isPeak) emerald else textTertiary,
+                            text = "Buka",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = accent,
                         )
-                        if (isPeak && dataPoints.getOrNull(idx) != null && dataPoints[idx] > 0f) {
-                            Text(
-                                text = "${dataPoints[idx].toInt()}%",
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = emerald,
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(14.dp),
+                        )
                     }
                 }
             }
@@ -1844,253 +746,307 @@ private fun PrincipalTeacherWeeklyActivityCard(
     }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// 7. REAL-TIME WEEKLY ROUNDED BAR CHART: KEAKTIFAN WARGA BELAJAR (7 HARI)
-// ─────────────────────────────────────────────────────────────────────────────
-
 @Composable
-private fun PrincipalStudentWeeklyActivityCard(
-    metrics: SchoolHealthMetrics? = null,
-    assignmentsCount: Int = 0,
-    totalStudents: String = "0",
-    isPkbm: Boolean = false,
+private fun PrincipalTeacherWeeklyActivityCard(
+    healthMetrics: SchoolHealthMetrics?,
+    gtkOverview: GtkSupervisionOverview?,
+    teacherWord: String,
+    onClick: () -> Unit,
 ) {
     val isDark = LocalIsDarkTheme.current
-    val cardBg = if (isDark) Color(0xFF111113) else Color.White
-    val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
-    val textPrimary = if (isDark) Color.White else Color(0xFF0F172A)
-    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
-    val textTertiary = if (isDark) Color(0xFF64748B) else Color(0xFF94A3B8)
-    val innerCardBg = if (isDark) Color(0xFF161618) else Color(0xFFF8FAFC)
-    val innerCardBorder = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
-
-    val skyBlue = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
-
-    val attendancePct = metrics?.attendanceRate ?: 0.0
-    val avgAttendanceStr = if (attendancePct > 0.0) {
-        String.format(java.util.Locale.US, "%.1f%%", attendancePct)
+    val accent = TeacherNeon
+    val points: List<ActivityTrendPoint> = healthMetrics?.teacherWeeklyTrend.orEmpty()
+    val avgPct = if (points.isNotEmpty()) {
+        (points.map { it.value.coerceIn(0f, 100f) }.average()).roundToInt()
     } else {
-        "0%"
+        gtkOverview?.averagePerformanceScore ?: 0
     }
+    val totalActions = points.sumOf { it.rawCount }
 
-    val cbtPartStr = if (metrics != null && metrics.academicMasteryRate > 0.0) {
-        String.format(java.util.Locale.US, "%.1f%%", metrics.academicMasteryRate)
-    } else {
-        "0%"
-    }
-
-    val rawTrends = metrics?.studentWeeklyTrend.orEmpty()
-    val fallbackDays = listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min")
-    val days = if (rawTrends.isNotEmpty()) rawTrends.map { it.day } else fallbackDays
-    val dataPoints = if (rawTrends.isNotEmpty()) {
-        rawTrends.map { it.value }
-    } else {
-        val baseVal = (attendancePct.toFloat()).coerceIn(0f, 100f)
-        if (baseVal > 0f) {
-            List(7) { baseVal }
-        } else {
-            List(7) { 0f }
-        }
-    }
-
-    val maxVal = dataPoints.maxOrNull() ?: 0f
-    val peakIndex = if (maxVal > 0f) dataPoints.indexOfFirst { it == maxVal } else -1
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(cardBg)
-            .border(1.dp, cardBorder, RoundedCornerShape(22.dp))
-            .padding(16.dp),
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = PortalPalette.cardBg(),
+        border = BorderStroke(1.dp, PortalPalette.cardBorder()),
+        shadowElevation = 0.dp,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Header
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(skyBlue.copy(alpha = 0.15f)),
+                            .size(30.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(accent.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.TrendingUp,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "Tren Keaktifan $teacherWord",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = PortalPalette.textPrimary(),
+                        )
+                        Text(
+                            text = if (totalActions > 0) "$totalActions aktivitas tercatat minggu ini" else "Ringkasan produktivitas mingguan",
+                            fontSize = 11.sp,
+                            color = PortalPalette.textSecondary(),
+                        )
+                    }
+                }
+                Text(
+                    text = "$avgPct%",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = accent,
+                )
+            }
+
+            if (points.size >= 2) {
+                val gridColor = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(104.dp),
+                ) {
+                    val maxVal = (points.maxOfOrNull { it.value } ?: 100f).coerceAtLeast(10f)
+                    val topPad = 10.dp.toPx()
+                    val bottomPad = 8.dp.toPx()
+                    val usableH = (size.height - topPad - bottomPad).coerceAtLeast(1f)
+                    val stepX = size.width / (points.size - 1).coerceAtLeast(1)
+
+                    listOf(0.25f, 0.75f).forEach { frac ->
+                        val y = topPad + usableH * frac
+                        drawLine(
+                            color = gridColor,
+                            start = Offset(0f, y),
+                            end = Offset(size.width, y),
+                            strokeWidth = 1.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)),
+                        )
+                    }
+
+                    val coords = points.mapIndexed { idx, p ->
+                        val norm = (p.value / maxVal).coerceIn(0f, 1f)
+                        Offset(
+                            x = idx * stepX,
+                            y = topPad + usableH * (1f - norm),
+                        )
+                    }
+
+                    val linePath = Path().apply {
+                        moveTo(coords.first().x, coords.first().y)
+                        for (i in 0 until coords.lastIndex) {
+                            val p0 = coords[i]
+                            val p1 = coords[i + 1]
+                            val midX = (p0.x + p1.x) / 2f
+                            cubicTo(midX, p0.y, midX, p1.y, p1.x, p1.y)
+                        }
+                    }
+
+                    val fillPath = Path().apply {
+                        addPath(linePath)
+                        lineTo(coords.last().x, size.height)
+                        lineTo(coords.first().x, size.height)
+                        close()
+                    }
+
+                    drawPath(
+                        path = fillPath,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                accent.copy(alpha = if (isDark) 0.25f else 0.18f),
+                                Color.Transparent,
+                            ),
+                        ),
+                    )
+                    drawPath(
+                        path = linePath,
+                        color = accent,
+                        style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
+                    )
+                    coords.forEachIndexed { idx, pt ->
+                        val isLast = idx == coords.lastIndex
+                        drawCircle(
+                            color = accent,
+                            radius = if (isLast) 4.dp.toPx() else 2.5.dp.toPx(),
+                            center = pt,
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    points.forEach { pt ->
+                        Text(
+                            text = pt.day.take(3),
+                            fontSize = 10.sp,
+                            color = PortalPalette.textTertiary(),
+                        )
+                    }
+                }
+            } else {
+                HorizontalDivider(color = PortalPalette.cardBorder(), thickness = 0.8.dp)
+                Text(
+                    text = "Grafik tren akan muncul otomatis saat aktivitas mengajar minggu ini terakumulasi.",
+                    fontSize = 11.5.sp,
+                    color = PortalPalette.textSecondary(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PrincipalStudentWeeklyActivityCard(
+    healthMetrics: SchoolHealthMetrics?,
+    totalStudentsCount: String,
+    studentWord: String,
+    onClick: () -> Unit,
+) {
+    val isDark = LocalIsDarkTheme.current
+    val accent = StudentNeon
+    val points: List<ActivityTrendPoint> = healthMetrics?.studentWeeklyTrend.orEmpty()
+    val totalActions = points.sumOf { it.rawCount }
+    val avgPct = if (points.isNotEmpty()) {
+        (points.map { it.value.coerceIn(0f, 100f) }.average()).roundToInt()
+    } else {
+        (healthMetrics?.attendanceRate ?: 0.0).roundToInt()
+    }
+
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = PortalPalette.cardBg(),
+        border = BorderStroke(1.dp, PortalPalette.cardBorder()),
+        shadowElevation = 0.dp,
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(accent.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.BarChart,
                             contentDescription = null,
-                            tint = skyBlue,
-                            modifier = Modifier.size(20.dp),
+                            tint = accent,
+                            modifier = Modifier.size(16.dp),
                         )
                     }
-
                     Column {
                         Text(
-                            text = if (isPkbm) "Keaktifan Warga Belajar (7 Hari)" else "Keaktifan Siswa (7 Hari)",
+                            text = "Partisipasi $studentWord",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = textPrimary,
+                            color = PortalPalette.textPrimary(),
                         )
-                        Spacer(Modifier.height(1.dp))
                         Text(
-                            text = if (isPkbm) {
-                                "Kehadiran tutorial, submisi tugas & asesmen CBT"
-                            } else {
-                                "Kehadiran kelas, submisi tugas & asesmen CBT"
-                            },
+                            text = if (totalActions > 0) "$totalActions interaksi belajar dari $totalStudentsCount $studentWord"
+                            else "$totalStudentsCount $studentWord aktif terdaftar",
                             fontSize = 11.sp,
-                            color = textTertiary,
+                            color = PortalPalette.textSecondary(),
                         )
                     }
                 }
-            }
-
-            // Stat Summary Strip
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                PrincipalMicroMetric(
-                    modifier = Modifier.weight(1f),
-                    label = "Rerata Kehadiran",
-                    value = avgAttendanceStr,
-                    color = skyBlue,
-                    innerCardBg = innerCardBg,
-                    innerCardBorder = innerCardBorder,
-                    textSecondary = textSecondary,
-                )
-                PrincipalMicroMetric(
-                    modifier = Modifier.weight(1f),
-                    label = "Tugas Aktif",
-                    value = "$assignmentsCount Tugas",
-                    color = Color(0xFF10B981),
-                    innerCardBg = innerCardBg,
-                    innerCardBorder = innerCardBorder,
-                    textSecondary = textSecondary,
-                )
-                PrincipalMicroMetric(
-                    modifier = Modifier.weight(1f),
-                    label = "Partisipasi CBT",
-                    value = cbtPartStr,
-                    color = Color(0xFFA78BFA),
-                    innerCardBg = innerCardBg,
-                    innerCardBorder = innerCardBorder,
-                    textSecondary = textSecondary,
+                Text(
+                    text = String.format(Locale.US, "%d%%", avgPct),
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = accent,
                 )
             }
 
-            Spacer(Modifier.height(4.dp))
+            if (points.isNotEmpty()) {
+                val trackBg = if (isDark) Color(0xFF1F1F23) else Color(0xFFF1F5F9)
+                val maxVal = (points.maxOfOrNull { it.value } ?: 100f).coerceAtLeast(10f)
+                val peakValue = points.maxOfOrNull { it.value } ?: 0f
 
-            // Rounded Bar Chart Container
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(innerCardBg)
-                    .border(0.5.dp, innerCardBorder, RoundedCornerShape(14.dp))
-                    .padding(horizontal = 12.dp, vertical = 12.dp)
-            ) {
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(92.dp),
+                ) {
+                    val count = points.size
+                    val slotW = size.width / count.coerceAtLeast(1)
+                    val barW = (slotW * 0.42f).coerceIn(10.dp.toPx(), 24.dp.toPx())
+                    val radius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+
+                    points.forEachIndexed { idx, pt ->
+                        val left = idx * slotW + (slotW - barW) / 2f
+                        drawRoundRect(
+                            color = trackBg,
+                            topLeft = Offset(left, 0f),
+                            size = Size(barW, size.height),
+                            cornerRadius = radius,
+                        )
+                        val frac = (pt.value / maxVal).coerceIn(0.06f, 1f)
+                        val barH = size.height * frac
+                        val isPeak = pt.value > 0f && pt.value >= peakValue
+                        drawRoundRect(
+                            color = if (isPeak) accent else accent.copy(alpha = if (isDark) 0.55f else 0.45f),
+                            topLeft = Offset(left, size.height - barH),
+                            size = Size(barW, barH),
+                            cornerRadius = radius,
+                        )
+                    }
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.SpaceAround,
                 ) {
-                    days.forEachIndexed { idx, day ->
-                        val pct = dataPoints[idx]
-                        val isPeak = idx == peakIndex
-
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            // Percentage Label
-                            Text(
-                                text = "${pct.toInt()}%",
-                                fontSize = 10.sp,
-                                fontWeight = if (isPeak) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                color = if (isPeak) skyBlue else textTertiary,
-                            )
-
-                            // Bar Track Container
-                            Box(
-                                modifier = Modifier
-                                    .width(26.dp)
-                                    .height(95.dp)
-                                    .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
-                                    .background(if (isDark) Color(0xFF222226) else Color(0xFFE2E8F0)),
-                                contentAlignment = Alignment.BottomCenter,
-                            ) {
-                                val fillHeight = (pct.coerceIn(0f, 100f) / 100f * 95f).dp.coerceAtLeast(4.dp)
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(fillHeight)
-                                        .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
-                                    .background(
-                                        Brush.verticalGradient(
-                                            if (isPeak) listOf(Color(0xFF38BDF8), Color(0xFF0284C7))
-                                            else listOf(Color(0xFF818CF8), Color(0xFF4F46E5))
-                                        )
-                                    )
-                                )
-                            }
-
-                            // Day Label
-                            Text(
-                                text = day,
-                                fontSize = 11.sp,
-                                fontWeight = if (isPeak) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isPeak) skyBlue else textTertiary,
-                            )
-                        }
+                    points.forEach { pt ->
+                        Text(
+                            text = pt.day.take(3),
+                            fontSize = 10.sp,
+                            color = PortalPalette.textTertiary(),
+                        )
                     }
                 }
+            } else {
+                HorizontalDivider(color = PortalPalette.cardBorder(), thickness = 0.8.dp)
+                Text(
+                    text = "Statistik partisipasi belajar harian siswa akan tampil otomatis.",
+                    fontSize = 11.5.sp,
+                    color = PortalPalette.textSecondary(),
+                )
             }
         }
     }
 }
-
-@Composable
-private fun PrincipalMicroMetric(
-    modifier: Modifier = Modifier,
-    label: String,
-    value: String,
-    color: Color,
-    innerCardBg: Color,
-    innerCardBorder: Color,
-    textSecondary: Color,
-) {
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(innerCardBg)
-            .border(0.5.dp, innerCardBorder, RoundedCornerShape(10.dp))
-            .padding(horizontal = 8.dp, vertical = 7.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = value,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = color,
-                maxLines = 1,
-            )
-            Spacer(Modifier.height(1.dp))
-            Text(
-                text = label,
-                fontSize = 9.sp,
-                color = textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-

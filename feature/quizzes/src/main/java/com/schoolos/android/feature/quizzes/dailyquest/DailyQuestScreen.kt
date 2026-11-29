@@ -9,18 +9,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Book
@@ -32,9 +31,9 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -44,7 +43,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -53,10 +51,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.schoolos.android.core.designsystem.CosmicBlack
+import com.schoolos.android.core.designsystem.ExecutiveHeroSurface
+import com.schoolos.android.core.designsystem.ExecutiveTopBar
+import com.schoolos.android.core.designsystem.LocalIsDarkTheme
+import com.schoolos.android.core.designsystem.ShimmerCard
+import com.schoolos.android.core.designsystem.StudentNeon
 import com.schoolos.android.domain.model.Assignment
 import java.time.Duration
 import java.time.Instant
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DailyQuestScreen(
     onBack: () -> Unit,
@@ -65,87 +70,34 @@ fun DailyQuestScreen(
     viewModel: DailyQuestViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val colors = MaterialTheme.colorScheme
-    val surfaceColor = colors.surface
-    val elevatedColor = colors.surfaceVariant
-    val borderColor = colors.outlineVariant
-    val textPrimary = colors.onSurface
-    val textSecondary = colors.onSurfaceVariant
+    val isDark = LocalIsDarkTheme.current
+    val surfaceColor = if (isDark) Color(0xFF111113) else Color.White
+    val borderColor = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
+    val textPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
 
     Scaffold(
-        containerColor = colors.background,
+        containerColor = CosmicBlack,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            Surface(
-                color = surfaceColor,
-                border = BorderStroke(1.dp, borderColor),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .statusBarsPadding()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = elevatedColor,
-                        border = BorderStroke(1.dp, borderColor),
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(onClick = onBack),
+            ExecutiveTopBar(
+                title = "Misi Game Tugas",
+                subtitle = "Terhubung ke Tugas dari Guru",
+                onBack = onBack,
+                actions = {
+                    IconButton(
+                        onClick = { viewModel.loadTeacherGameMissions() },
+                        enabled = !state.isLoading,
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Kembali",
-                                tint = textPrimary,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Misi Game Tugas",
-                            color = textPrimary,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = "Terhubung ke Tugas dari Guru",
-                            color = textSecondary,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Muat Ulang",
+                            tint = StudentNeon,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
-
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = elevatedColor,
-                        border = BorderStroke(1.dp, borderColor),
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(enabled = !state.isLoading) {
-                                viewModel.loadTeacherGameMissions()
-                            },
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = "Muat Ulang",
-                                tint = Color(0xFF6366F1),
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
-                }
-            }
+                },
+            )
         },
     ) { innerPadding ->
         LazyColumn(
@@ -156,98 +108,65 @@ fun DailyQuestScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = Color.Transparent,
-                    border = BorderStroke(1.dp, Color(0xFF6366F1).copy(alpha = 0.35f)),
+                ExecutiveHeroSurface(
                     modifier = Modifier.fillMaxWidth(),
+                    accentColor = StudentNeon,
+                    cornerRadius = 24.dp,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .background(
-                                Brush.linearGradient(
-                                    colors = listOf(
-                                        Color(0xFF312E81),
-                                        Color(0xFF4338CA),
-                                        Color(0xFF6D28D9),
-                                    ),
-                                ),
-                            )
-                            .padding(18.dp),
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp),
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isDark) Color(0xFF1B1D24) else Color.White,
+                            border = BorderStroke(0.8.dp, if (isDark) Color(0xFF2A2D37) else Color(0xFFDCE8FF)),
+                        ) {
                             Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = Color.White.copy(alpha = 0.16f),
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.SportsEsports,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(14.dp),
-                                        )
-                                        Text(
-                                            text = "MISI GAME DARI GURU",
-                                            color = Color.White,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Black,
-                                        )
-                                    }
-                                }
+                                Icon(
+                                    imageVector = Icons.Default.SportsEsports,
+                                    contentDescription = null,
+                                    tint = StudentNeon,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = "MISI GAME DARI GURU",
+                                    color = StudentNeon,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.5.sp,
+                                )
                             }
-                            Text(
-                                text = "Game Edukasi Berbasis Tugas",
-                                color = Color.White,
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                            )
-                            Text(
-                                text = "Game hanya terbuka ketika guru memberikan tugas dengan soal interaktif (Menjodohkan, Urutkan Langkah, atau Kalimat Rumpang). Nilai otomatis masuk ke tugas kelas.",
-                                color = Color.White.copy(alpha = 0.88f),
-                                fontSize = 12.sp,
-                                lineHeight = 17.sp,
-                            )
                         }
+                        Text(
+                            text = "Game Edukasi Berbasis Tugas",
+                            color = textPrimary,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = (-0.2).sp,
+                        )
+                        Text(
+                            text = "Game hanya terbuka ketika guru memberikan tugas dengan soal interaktif (Menjodohkan, Urutkan Langkah, atau Kalimat Rumpang). Nilai otomatis masuk ke tugas kelas.",
+                            color = textSecondary,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                        )
                     }
                 }
             }
 
             if (state.isLoading) {
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = surfaceColor,
-                        border = BorderStroke(1.dp, borderColor),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(28.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            CircularProgressIndicator(color = Color(0xFF6366F1))
-                            Text(
-                                text = "Memeriksa tugas game dari guru...",
-                                color = textSecondary,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
-                    }
+                items(3) {
+                    ShimmerCard()
                 }
             } else if (state.errorMessage != null) {
                 item {
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(18.dp),
                         color = Color(0xFFF43F5E).copy(alpha = 0.10f),
                         border = BorderStroke(1.dp, Color(0xFFF43F5E).copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth(),
@@ -266,7 +185,7 @@ fun DailyQuestScreen(
                             )
                             Button(
                                 onClick = { viewModel.loadTeacherGameMissions() },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6366F1)),
+                                colors = ButtonDefaults.buttonColors(containerColor = StudentNeon),
                                 shape = RoundedCornerShape(12.dp),
                             ) {
                                 Text("Coba Lagi", fontWeight = FontWeight.Bold)
@@ -277,7 +196,7 @@ fun DailyQuestScreen(
             } else if (state.teacherGameMissions.isEmpty()) {
                 item {
                     Surface(
-                        shape = RoundedCornerShape(24.dp),
+                        shape = RoundedCornerShape(18.dp),
                         color = surfaceColor,
                         border = BorderStroke(1.dp, borderColor),
                         modifier = Modifier.fillMaxWidth(),
@@ -318,7 +237,7 @@ fun DailyQuestScreen(
                             Spacer(modifier = Modifier.height(4.dp))
                             Button(
                                 onClick = onOpenAssignments,
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6366F1)),
+                                colors = ButtonDefaults.buttonColors(containerColor = StudentNeon),
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
@@ -369,12 +288,12 @@ private fun TeacherGameMissionCard(
 ) {
     val dueText = formatAssignmentDue(assignment.dueAt)
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = surfaceColor,
-        border = BorderStroke(1.5.dp, Color(0xFF6366F1).copy(alpha = 0.4f)),
+        border = BorderStroke(1.dp, StudentNeon.copy(alpha = 0.42f)),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick),
     ) {
         Column(
@@ -386,8 +305,8 @@ private fun TeacherGameMissionCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Surface(
-                    shape = RoundedCornerShape(50),
-                    color = Color(0xFF6366F1).copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(10.dp),
+                    color = StudentNeon.copy(alpha = 0.14f),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -397,12 +316,12 @@ private fun TeacherGameMissionCard(
                         Icon(
                             imageVector = Icons.Default.AutoAwesome,
                             contentDescription = null,
-                            tint = Color(0xFF6366F1),
+                            tint = StudentNeon,
                             modifier = Modifier.size(12.dp),
                         )
                         Text(
                             text = "MISI GAME TUGAS",
-                            color = Color(0xFF6366F1),
+                            color = StudentNeon,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Black,
                         )
@@ -464,7 +383,7 @@ private fun TeacherGameMissionCard(
                         Icon(
                             imageVector = Icons.Default.Person,
                             contentDescription = null,
-                            tint = Color(0xFF6366F1),
+                            tint = StudentNeon,
                             modifier = Modifier.size(14.dp),
                         )
                         Text(
@@ -497,7 +416,7 @@ private fun TeacherGameMissionCard(
 
             Button(
                 onClick = onClick,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6366F1)),
+                colors = ButtonDefaults.buttonColors(containerColor = StudentNeon),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {

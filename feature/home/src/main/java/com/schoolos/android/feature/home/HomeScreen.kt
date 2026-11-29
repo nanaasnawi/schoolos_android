@@ -78,7 +78,10 @@ import com.schoolos.android.core.designsystem.CosmicSurface2
 import com.schoolos.android.domain.model.BookReadingItem
 import com.schoolos.android.core.designsystem.GlassBorder
 import com.schoolos.android.core.designsystem.HomeShimmerSkeleton
+import com.schoolos.android.core.designsystem.HomeSkeletonRole
 import com.schoolos.android.core.designsystem.LoadingState
+import com.schoolos.android.core.designsystem.LocalIsDarkTheme
+import com.schoolos.android.core.designsystem.LocalThemeToggle
 import com.schoolos.android.core.designsystem.NeonError
 import com.schoolos.android.core.designsystem.NeonSuccess
 import com.schoolos.android.core.designsystem.ParentNeon
@@ -108,6 +111,7 @@ fun HomeScreen(
     onNavigateToMaterialDetail: (String) -> Unit = {},
     onNavigateToAssignmentCreator: () -> Unit = {},
     onNavigateToQuizBuilder: () -> Unit = {},
+    onNavigateToMaterialCreator: () -> Unit = {},
     onNavigateToBroadcastCenter: () -> Unit = {},
     onNavigateToAssignmentsWithSubject: (String) -> Unit = {},
     onNavigateToQuizzesWithSubject: (String) -> Unit = {},
@@ -135,7 +139,7 @@ fun HomeScreen(
                    }
 
     val roleAccent = when {
-        isPrincipal -> Color(0xFF8B5CF6)
+        isPrincipal -> TeacherNeon
         isTeacher   -> TeacherNeon
         isParent    -> ParentNeon
         else        -> StudentNeon
@@ -199,7 +203,9 @@ fun HomeScreen(
         }
     }
 
-    val isDark = com.schoolos.android.core.designsystem.LocalIsDarkTheme.current
+    val isDark = LocalIsDarkTheme.current
+    val toggleTheme = LocalThemeToggle.current
+    val isStudentRole = !isPrincipal && !isTeacher && !isParent
 
     Scaffold(
         containerColor = CosmicBlack,
@@ -207,18 +213,18 @@ fun HomeScreen(
         floatingActionButton = {
             Box(
                 modifier = Modifier
-                    .offset(y = 6.dp)
-                    .size(60.dp),
+                    .offset(y = 4.dp)
+                    .size(44.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
                     modifier = Modifier
-                        .size(58.dp)
+                        .size(42.dp)
                         .shadow(
-                            elevation = 10.dp,
+                            elevation = 6.dp,
                             shape = CircleShape,
-                            ambientColor = Color(0xFF0284C7).copy(alpha = 0.35f),
-                            spotColor = Color(0xFF0284C7).copy(alpha = 0.45f),
+                            ambientColor = Color(0xFF0284C7).copy(alpha = 0.28f),
+                            spotColor = Color(0xFF0284C7).copy(alpha = 0.36f),
                         )
                         .clip(CircleShape)
                         .background(
@@ -229,7 +235,7 @@ fun HomeScreen(
                                 )
                             )
                         )
-                        .border(2.dp, Color(0xFF0284C7), CircleShape)
+                        .border(1.5.dp, Color(0xFF0284C7), CircleShape)
                         .clickable(onClick = onNavigateToAiChat),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -238,7 +244,7 @@ fun HomeScreen(
                         contentDescription = if (isPrincipal) "AI Analitik Kepala Sekolah" else "Tanya Guru AI",
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(3.dp)
+                            .padding(2.dp)
                             .clip(CircleShape),
                         contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                     )
@@ -249,10 +255,10 @@ fun HomeScreen(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .offset(x = (-1).dp, y = 1.dp)
-                        .size(15.dp)
+                        .size(11.dp)
                         .clip(CircleShape)
                         .background(Color(0xFF10B981))
-                        .border(2.dp, Color.White, CircleShape)
+                        .border(1.5.dp, Color.White, CircleShape)
                 )
             }
         }
@@ -264,7 +270,13 @@ fun HomeScreen(
             modifier = Modifier.fillMaxSize(),
         ) {
             if (state.isLoading) {
-                HomeShimmerSkeleton()
+                val skeletonRole = when {
+                    isPrincipal -> HomeSkeletonRole.PRINCIPAL
+                    isTeacher -> HomeSkeletonRole.TEACHER
+                    isParent -> HomeSkeletonRole.PARENT
+                    else -> HomeSkeletonRole.STUDENT
+                }
+                HomeShimmerSkeleton(role = skeletonRole)
             } else {
                 LazyColumn(
                     modifier = Modifier
@@ -274,12 +286,23 @@ fun HomeScreen(
                     start = 16.dp,
                     end = 16.dp,
                     top = 8.dp,
-                    bottom = padding.calculateBottomPadding() + 16.dp,
+                    bottom = padding.calculateBottomPadding() + 80.dp,
                 ),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                // ── 1. QUIET INSTITUTIONAL TOP BAR ────────────────────────────────
+                // ── 1. TOP BAR ────────────────────────────────────────────────────
                 item {
+                    val fullAvatarUrl = if (!state.userAvatarUrl.isNullOrBlank()) {
+                        val raw = state.userAvatarUrl!!
+                        if (raw.startsWith("http://", ignoreCase = true) || raw.startsWith("https://", ignoreCase = true) || raw.startsWith("data:", ignoreCase = true)) {
+                            raw
+                        } else {
+                            val host = com.schoolos.android.core.common.BuildConfig.API_BASE_URL.substringBefore("/api/").trimEnd('/')
+                            val path = if (raw.startsWith("/")) raw else "/$raw"
+                            "$host$path"
+                        }
+                    } else null
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -287,87 +310,136 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // School identity & quiet user title
+                        // Left: Avatar / School emblem + School Name + Portal Subtitle
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(onClick = onNavigateToProfile)
                                 .padding(end = 8.dp),
                         ) {
-                            com.schoolos.android.core.designsystem.DynamicSchoolLogo(
-                                logoUrl = state.schoolLogoUrl,
+                            Box(
                                 modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(RoundedCornerShape(10.dp)),
-                            )
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isDark) Color(0xFF141417) else Color.White)
+                                    .border(1.dp, if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0), CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (isStudentRole && !fullAvatarUrl.isNullOrBlank()) {
+                                    val context = LocalContext.current
+                                    val imageRequest = remember(fullAvatarUrl) {
+                                        ImageRequest.Builder(context)
+                                            .data(fullAvatarUrl)
+                                            .diskCachePolicy(CachePolicy.ENABLED)
+                                            .memoryCachePolicy(CachePolicy.ENABLED)
+                                            .crossfade(true)
+                                            .build()
+                                    }
+                                    coil.compose.AsyncImage(
+                                        model = imageRequest,
+                                        contentDescription = "Profil",
+                                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(CircleShape),
+                                    )
+                                } else if (!state.schoolLogoUrl.isNullOrBlank()) {
+                                    com.schoolos.android.core.designsystem.DynamicSchoolLogo(
+                                        logoUrl = state.schoolLogoUrl,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(CircleShape),
+                                    )
+                                } else {
+                                    Icon(
+                                        painter = painterResource(id = CoreR.drawable.ic_modern_profile),
+                                        contentDescription = "Profil",
+                                        tint = roleAccent,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
+
                             Spacer(Modifier.width(10.dp))
+
                             Column(
                                 modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.Center,
+                                verticalArrangement = Arrangement.spacedBy(1.dp),
                             ) {
                                 Text(
                                     text = if (state.schoolName.isNotBlank()) state.schoolName else "Akselerasi-Edu",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Bold,
                                     color = TextPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     letterSpacing = (-0.2).sp,
                                     lineHeight = 16.sp,
                                 )
-                                Spacer(Modifier.height(0.dp))
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
+                                if (isStudentRole) {
                                     Text(
-                                        text = userName,
-                                        fontSize = 11.sp,
+                                        text = if (isPkbm) "Ruang belajar warga belajar" else "Ruang belajar siswa",
+                                        fontSize = 11.5.sp,
                                         color = TextSecondary,
                                         fontWeight = FontWeight.Normal,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         lineHeight = 14.sp,
-                                        modifier = Modifier.weight(1f, fill = false),
                                     )
-                                    Text(
-                                        text = " • ",
-                                        fontSize = 10.sp,
-                                        color = TextTertiary,
-                                    )
-                                    Text(
-                                        text = roleLabel,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = roleAccent,
-                                        maxLines = 1,
-                                    )
+                                } else {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text(
+                                            text = userName,
+                                            fontSize = 11.sp,
+                                            color = TextSecondary,
+                                            fontWeight = FontWeight.Normal,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            lineHeight = 14.sp,
+                                            modifier = Modifier.weight(1f, fill = false),
+                                        )
+                                        Text(
+                                            text = " • ",
+                                            fontSize = 10.sp,
+                                            color = TextTertiary,
+                                        )
+                                        Text(
+                                            text = roleLabel,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = roleAccent,
+                                            maxLines = 1,
+                                        )
+                                    }
                                 }
                             }
                         }
 
-                        // Right actions: Notifications & Quick Profile Avatar
+                        // Right actions: Notifications & Light/Dark Contrast Toggle
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Box(
-                                modifier = Modifier.size(42.dp),
-                            ) {
+                            Box(modifier = Modifier.size(40.dp)) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .clip(CircleShape)
-                                        .background(CosmicNavy)
-                                        .border(1.dp, GlassBorder, CircleShape)
+                                        .background(if (isDark) CosmicNavy else Color.White)
+                                        .border(1.dp, if (isDark) GlassBorder else Color(0xFFE2E8F0), CircleShape)
                                         .clickable(onClick = onNavigateToNotifications),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Icon(
                                         painter = painterResource(id = CoreR.drawable.ic_modern_bell),
                                         contentDescription = "Notifikasi",
-                                        tint = TextSecondary,
-                                        modifier = Modifier.size(20.dp),
+                                        tint = TextPrimary,
+                                        modifier = Modifier.size(19.dp),
                                     )
                                 }
 
@@ -377,7 +449,7 @@ fun HomeScreen(
                                         modifier = Modifier
                                             .align(Alignment.TopEnd)
                                             .offset(x = 3.dp, y = (-2).dp)
-                                            .defaultMinSize(minWidth = 18.dp, minHeight = 18.dp)
+                                            .defaultMinSize(minWidth = 17.dp, minHeight = 17.dp)
                                             .clip(CircleShape)
                                             .background(NeonError)
                                             .border(1.5.dp, CosmicBlack, CircleShape)
@@ -401,52 +473,25 @@ fun HomeScreen(
                                 }
                             }
 
-                            val fullAvatarUrl = if (!state.userAvatarUrl.isNullOrBlank()) {
-                                val raw = state.userAvatarUrl!!
-                                if (raw.startsWith("http://", ignoreCase = true) || raw.startsWith("https://", ignoreCase = true) || raw.startsWith("data:", ignoreCase = true)) {
-                                    raw
-                                } else {
-                                    val host = com.schoolos.android.core.common.BuildConfig.API_BASE_URL.substringBefore("/api/").trimEnd('/')
-                                    val path = if (raw.startsWith("/")) raw else "/$raw"
-                                    "$host$path"
-                                }
-                            } else null
-
+                            val toggleBg = if (isDark) CosmicNavy else Color.White
+                            val toggleBorder = if (isDark) GlassBorder else Color(0xFFE2E8F0)
                             Box(
                                 modifier = Modifier
-                                    .size(42.dp)
+                                    .size(40.dp)
                                     .clip(CircleShape)
-                                    .background(CosmicNavy)
-                                    .border(1.dp, roleAccent.copy(alpha = 0.4f), CircleShape)
-                                    .clickable(onClick = onNavigateToProfile),
+                                    .background(toggleBg)
+                                    .border(1.dp, toggleBorder, CircleShape)
+                                    .clickable(onClick = toggleTheme),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (!fullAvatarUrl.isNullOrBlank()) {
-                                    val context = LocalContext.current
-                                    val imageRequest = remember(fullAvatarUrl) {
-                                        ImageRequest.Builder(context)
-                                            .data(fullAvatarUrl)
-                                            .diskCachePolicy(CachePolicy.ENABLED)
-                                            .memoryCachePolicy(CachePolicy.ENABLED)
-                                            .crossfade(true)
-                                            .build()
-                                    }
-                                    coil.compose.AsyncImage(
-                                        model = imageRequest,
-                                        contentDescription = "Profil",
-                                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .clip(CircleShape),
-                                    )
-                                } else {
-                                    Icon(
-                                        painter = painterResource(id = CoreR.drawable.ic_modern_profile),
-                                        contentDescription = "Profil",
-                                        tint = roleAccent,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                }
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (isDark) CoreR.drawable.ic_modern_sun else CoreR.drawable.ic_modern_moon
+                                    ),
+                                    contentDescription = if (isDark) "Ubah ke Mode Terang" else "Ubah ke Mode Gelap",
+                                    tint = TextPrimary,
+                                    modifier = Modifier.size(19.dp),
+                                )
                             }
                         }
                     }
@@ -496,6 +541,7 @@ fun HomeScreen(
                             onNavigateToNotifications= onNavigateToNotifications,
                             onNavigateToAssignmentCreator = onNavigateToAssignmentCreator,
                             onNavigateToQuizBuilder  = onNavigateToQuizBuilder,
+                            onNavigateToMaterialCreator = onNavigateToMaterialCreator,
                             onNavigateToBroadcastCenter = onNavigateToBroadcastCenter,
                             onNavigateToLearning     = onNavigateToLearning,
                             onNavigateToRombelStudents = onNavigateToRombelStudents,
@@ -581,6 +627,7 @@ fun HomeScreen(
                         studentNisn              = state.userIdentifier,
                         streakDays               = state.streakDays,
                         studentAssignments       = state.studentAssignments,
+                        studentMaterials         = state.studentMaterials,
                         studyTracker             = state.studyTracker,
                     )
                 }

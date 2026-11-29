@@ -98,95 +98,93 @@ fun GradebookListScreen(
                 ErrorState(message = state.error!!, onRetry = viewModel::refresh)
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    // ── SEGMENTED TOP TABS (FOR TEACHER / PRINCIPAL) ─────────
+                    // ── EDITORIAL UNDERLINE TABS (FOR TEACHER / PRINCIPAL) ───
                     if (isTeacher) {
-                        Surface(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 6.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            color = cardBg,
-                            border = BorderStroke(0.5.dp, cardBorder)
+                                .background(CosmicBlack)
+                                .padding(horizontal = 14.dp),
                         ) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
                             ) {
-                                // Tab 0: Buku Nilai Siswa (Matches Web Dashboard)
                                 val isTab0 = state.activeTab == 0
-                                Surface(
+                                Column(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clickable { viewModel.selectTab(0) },
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (isTab0) {
-                                        if (isDark) TeacherNeon.copy(alpha = 0.22f) else TeacherContainer
-                                    } else Color.Transparent,
-                                    border = BorderStroke(
-                                        if (isTab0) 1.dp else 0.dp,
-                                        if (isTab0) TeacherNeon else Color.Transparent
-                                    )
+                                        .clickable { viewModel.selectTab(0) }
+                                        .padding(vertical = 10.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(vertical = 9.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center
+                                        horizontalArrangement = Arrangement.Center,
                                     ) {
                                         Icon(
                                             painter = painterResource(CoreR.drawable.ic_modern_book),
                                             contentDescription = null,
                                             tint = if (isTab0) TeacherNeon else textTertiary,
-                                            modifier = Modifier.size(15.dp)
+                                            modifier = Modifier.size(15.dp),
                                         )
                                         Spacer(Modifier.width(6.dp))
                                         Text(
-                                            "Buku Nilai Siswa (${state.totalStudentsCount})",
-                                            fontSize = 12.sp,
+                                            text = "Buku Nilai Siswa (${state.totalStudentsCount})",
+                                            fontSize = 12.5.sp,
                                             fontWeight = if (isTab0) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isTab0) TeacherNeon else textTertiary
+                                            color = if (isTab0) TeacherNeon else textSecondary,
                                         )
                                     }
+                                    Spacer(Modifier.height(8.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(0.58f)
+                                            .height(2.5.dp)
+                                            .clip(RoundedCornerShape(2.dp))
+                                            .background(if (isTab0) TeacherNeon else Color.Transparent),
+                                    )
                                 }
 
-                                // Tab 1: Rekap 18 Modul Overview
                                 val isTab1 = state.activeTab == 1
-                                Surface(
+                                Column(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clickable { viewModel.selectTab(1) },
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (isTab1) {
-                                        if (isDark) TeacherNeon.copy(alpha = 0.22f) else TeacherContainer
-                                    } else Color.Transparent,
-                                    border = BorderStroke(
-                                        if (isTab1) 1.dp else 0.dp,
-                                        if (isTab1) TeacherNeon else Color.Transparent
-                                    )
+                                        .clickable { viewModel.selectTab(1) }
+                                        .padding(vertical = 10.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(vertical = 9.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center
+                                        horizontalArrangement = Arrangement.Center,
                                     ) {
                                         Icon(
                                             painter = painterResource(CoreR.drawable.ic_modern_grades),
                                             contentDescription = null,
                                             tint = if (isTab1) TeacherNeon else textTertiary,
-                                            modifier = Modifier.size(15.dp)
+                                            modifier = Modifier.size(15.dp),
                                         )
                                         Spacer(Modifier.width(6.dp))
                                         Text(
-                                            "Rekap ${state.subjects.size} Modul",
-                                            fontSize = 12.sp,
+                                            text = "Rekap ${state.subjects.size} Modul",
+                                            fontSize = 12.5.sp,
                                             fontWeight = if (isTab1) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isTab1) TeacherNeon else textTertiary
+                                            color = if (isTab1) TeacherNeon else textSecondary,
                                         )
                                     }
+                                    Spacer(Modifier.height(8.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(0.58f)
+                                            .height(2.5.dp)
+                                            .clip(RoundedCornerShape(2.dp))
+                                            .background(if (isTab1) TeacherNeon else Color.Transparent),
+                                    )
                                 }
                             }
+                            HorizontalDivider(color = cardBorder, thickness = 0.8.dp)
                         }
+                        Spacer(Modifier.height(6.dp))
                     }
 
                     // ── LAZY COLUMN CONTENT ──────────────────────────────────
@@ -203,16 +201,16 @@ fun GradebookListScreen(
                             val dynamicCategories = (listOf("Semua Mapel") + state.subjects.map { it.category }.filter { it.isNotBlank() && it != "Wajib" }).distinct()
                             if (dynamicCategories.size > 1) {
                                 item {
-                                    val studentAccent = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+                                    val studentAccent = StudentNeon
                                     LazyRow(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
                                     ) {
                                         items(dynamicCategories) { filter ->
                                             val isSelected = filter == selectedFilter
-                                            val chipBg = if (isSelected) studentAccent.copy(alpha = if (isDark) 0.16f else 0.10f) else (if (isDark) Color(0xFF141417) else Color.White)
-                                            val chipBorder = if (isSelected) studentAccent.copy(alpha = if (isDark) 0.55f else 0.45f) else (if (isDark) Color(0xFF232326) else Color(0xFFE2E8F0))
-                                            val chipTextColor = if (isSelected) studentAccent else (if (isDark) Color(0xFFA1A1AA) else Color(0xFF64748B))
+                                            val chipBg = if (isSelected) studentAccent else (if (isDark) Color(0xFF141417) else Color.White)
+                                            val chipBorder = if (isSelected) studentAccent else (if (isDark) Color(0xFF232326) else Color(0xFFE2E8F0))
+                                            val chipTextColor = if (isSelected) Color.White else (if (isDark) Color(0xFFA1A1AA) else Color(0xFF64748B))
                                             Surface(
                                                 shape = RoundedCornerShape(12.dp),
                                                 color = chipBg,
@@ -324,13 +322,10 @@ fun GradebookListScreen(
 @Composable
 private fun StudentGradeHeroHeader(subjects: List<SubjectGradeSummary>) {
     val isDark = LocalIsDarkTheme.current
-    val cardBg = if (isDark) Color(0xFF111113) else Color.White
-    val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
-    val textPrimary = if (isDark) Color(0xFFF4F4F5) else Color(0xFF0F172A)
-    val textSecondary = if (isDark) Color(0xFFA1A1AA) else Color(0xFF64748B)
-    val textTertiary = if (isDark) Color(0xFF71717A) else Color(0xFF94A3B8)
-    val innerCardBg = if (isDark) Color(0xFF161618) else Color(0xFFF8FAFC)
-    val innerCardBorder = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
+    val textPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val textTertiary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+    val innerCardBg = if (isDark) Color(0xFF16171C) else Color.White
+    val innerCardBorder = if (isDark) Color(0xFF262830) else Color(0xFFE2E8F0)
 
     val gradedSubjects = subjects.filter { it.gradedComponentCount > 0 && it.finalScore > 0 }
     val avgScore = if (gradedSubjects.isEmpty()) 0.0 else gradedSubjects.map { it.finalScore }.average()
@@ -341,11 +336,10 @@ private fun StudentGradeHeroHeader(subjects: List<SubjectGradeSummary>) {
     val statusText = if (gradedSubjects.isNotEmpty()) "Terdata" else "Belum Dinilai"
     val statusDesc = if (gradedSubjects.isNotEmpty()) "${gradedSubjects.size} dari ${subjects.size} Mapel Dinilai" else "Menunggu evaluasi modul"
 
-    Surface(
+    ExecutiveHeroSurface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = cardBg,
-        border = BorderStroke(0.5.dp, cardBorder)
+        accentColor = StudentNeon,
+        cornerRadius = 24.dp,
     ) {
         Column(
             modifier = Modifier
@@ -358,36 +352,43 @@ private fun StudentGradeHeroHeader(subjects: List<SubjectGradeSummary>) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isDark) Color(0xFF1B1D24) else Color.White,
+                    border = BorderStroke(0.8.dp, if (isDark) Color(0xFF2A2D37) else Color(0xFFDCE8FF))
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(StudentNeon)
-                    )
-                    Text(
-                        "CAPAIAN MODUL BELAJAR",
-                        color = textTertiary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(StudentNeon)
+                        )
+                        Text(
+                            "CAPAIAN MODUL BELAJAR",
+                            color = StudentNeon,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.6.sp
+                        )
+                    }
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
+                    shape = RoundedCornerShape(10.dp),
                     color = if (gradedSubjects.isNotEmpty()) StudentNeon.copy(alpha = 0.12f) else innerCardBg,
-                    border = BorderStroke(0.5.dp, if (gradedSubjects.isNotEmpty()) StudentNeon.copy(alpha = 0.35f) else innerCardBorder)
+                    border = BorderStroke(0.8.dp, if (gradedSubjects.isNotEmpty()) StudentNeon.copy(alpha = 0.35f) else innerCardBorder)
                 ) {
                     Text(
                         statusText,
                         color = if (gradedSubjects.isNotEmpty()) StudentNeon else textTertiary,
                         fontSize = 10.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                     )
                 }
             }

@@ -305,9 +305,9 @@ fun LazyListScope.kurikulumMerdekaGradebookContent(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(18.dp))
                     .background(cardBg)
-                    .border(1.dp, cardBorder, RoundedCornerShape(22.dp))
+                    .border(1.dp, cardBorder, RoundedCornerShape(18.dp))
                     .padding(32.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -343,72 +343,60 @@ private fun GradebookHeroBanner(
     selectedSubjectName: String,
 ) {
     val isDark = LocalIsDarkTheme.current
-    val heroGradient = if (isDark) {
-        Brush.linearGradient(
-            listOf(
-                Color(0xFF064E3B).copy(alpha = 0.35f),
-                Color(0xFF111113),
-                Color(0xFF161618)
-            )
-        )
-    } else {
-        Brush.linearGradient(
-            listOf(
-                Color(0xFFECFDF5),
-                Color(0xFFF0FDF4),
-                Color(0xFFFFFFFF)
-            )
-        )
-    }
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(heroGradient)
-            .border(
-                1.dp,
-                if (isDark) TeacherNeon.copy(alpha = 0.35f) else Color(0xFFA7F3D0),
-                RoundedCornerShape(22.dp)
-            )
-            .padding(16.dp)
+    ExecutiveHeroSurface(
+        modifier = Modifier.fillMaxWidth(),
+        accentColor = TeacherNeon,
+        lightGradientColors = listOf(Color(0xFFFFFFFF), Color(0xFFF0FDF4), Color(0xFFDCFCE7)),
+        lightBorderColor = Color(0xFFBBF7D0),
+        cornerRadius = 24.dp,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Badge
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (isDark) TeacherNeon.copy(alpha = 0.12f) else Color(0xFFD1FAE5))
-                    .border(
-                        0.5.dp,
-                        if (isDark) TeacherNeon.copy(alpha = 0.35f) else Color(0xFF6EE7B7),
-                        RoundedCornerShape(8.dp)
-                    )
-                    .padding(horizontal = 8.dp, vertical = 3.dp)
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = if (isDark) Color(0xFF1B1D24) else Color.White,
+                border = BorderStroke(
+                    0.8.dp,
+                    if (isDark) Color(0xFF2A2D37) else Color(0xFFBBF7D0),
+                ),
             ) {
-                Text(
-                    text = "STANDAR KURIKULUM MERDEKA • KEMENDIKDASMEN RI",
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Black,
-                    color = TeacherNeon,
-                    letterSpacing = 0.8.sp
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(TeacherNeon),
+                    )
+                    Text(
+                        text = "KURIKULUM MERDEKA • KEMENDIKDASMEN RI",
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TeacherNeon,
+                        letterSpacing = 0.6.sp,
+                    )
+                }
             }
 
-            // Title & Subtitle
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "Buku Nilai (Teacher Gradebook)",
-                    fontSize = 15.sp,
-                    lineHeight = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
+                    text = "Buku Nilai & Evaluasi KKTP",
+                    fontSize = 17.sp,
+                    lineHeight = 22.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = TextPrimary,
                 )
                 Text(
-                    text = "Asesmen Sumatif Lingkup Materi & Evaluasi KKTP • ${DapodikPeriod.getFullPeriodLabel()}",
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
-                    color = TextTertiary
+                    text = "Asesmen Sumatif Lingkup Materi • ${DapodikPeriod.getFullPeriodLabel()}",
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
+                    color = TextSecondary,
                 )
             }
         }
@@ -1464,9 +1452,9 @@ fun LazyListScope.teacherGradebookContent(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(18.dp))
                     .background(if (LocalIsDarkTheme.current) Color(0xFF111113) else Color.White)
-                    .border(1.dp, if (LocalIsDarkTheme.current) Color(0xFF232326) else Color(0xFFE2E8F0), RoundedCornerShape(22.dp))
+                    .border(1.dp, if (LocalIsDarkTheme.current) Color(0xFF232326) else Color(0xFFE2E8F0), RoundedCornerShape(18.dp))
                     .padding(32.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -1541,182 +1529,170 @@ private fun TeacherClassHeroHeader(
     }
 
     val isDark = LocalIsDarkTheme.current
-    val heroBg = if (isDark) {
-        Brush.linearGradient(
-            listOf(
-                TeacherContainer.copy(alpha = 0.35f),
-                Color(0xFF111113),
-                Color(0xFF161618)
-            )
-        )
-    } else {
-        Brush.linearGradient(
-            listOf(
-                TeacherNeon.copy(alpha = 0.08f),
-                Color(0xFFF0FDF4),
-                Color.White
-            )
-        )
-    }
+    val innerChipBg = if (isDark) Color(0xFF161618) else Color.White
+    val innerChipBorder = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(heroBg)
-            .border(
-                width = 1.dp,
-                color = if (isDark) TeacherNeon.copy(alpha = 0.35f) else TeacherNeon.copy(alpha = 0.25f),
-                shape = RoundedCornerShape(22.dp)
-            )
-            .padding(16.dp)
+    ExecutiveHeroSurface(
+        modifier = Modifier.fillMaxWidth(),
+        accentColor = TeacherNeon,
+        lightGradientColors = listOf(Color(0xFFFFFFFF), Color(0xFFF0FDF4), Color(0xFFDCFCE7)),
+        lightBorderColor = Color(0xFFBBF7D0),
+        cornerRadius = 24.dp,
     ) {
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(10.dp))
-                .background(TeacherNeon.copy(alpha = 0.12f))
-                .border(1.dp, TeacherNeon.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
-                .padding(horizontal = 9.dp, vertical = 4.dp)
+        Column(
+            modifier = Modifier.padding(18.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(TeacherNeon)
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = headerBadgeText,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Black,
-                    color = TeacherNeon,
-                    letterSpacing = 0.8.sp
-                )
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = if (isDark) Color(0xFF1B1D24) else Color.White,
+                border = BorderStroke(
+                    0.8.dp,
+                    if (isDark) Color(0xFF2A2D37) else Color(0xFFBBF7D0),
+                ),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(TeacherNeon)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = headerBadgeText,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TeacherNeon,
+                        letterSpacing = 0.6.sp
+                    )
+                }
             }
-        }
 
-        Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(10.dp))
 
-        Text(
-            text = headerTitleText,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = TextPrimary
-        )
-
-        Spacer(Modifier.height(4.dp))
-
-        Text(
-            text = headerSubtitleText,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Normal,
-            color = TextSecondary
-        )
-
-        Spacer(Modifier.height(14.dp))
-
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .background(if (hasGrades) TeacherNeon.copy(alpha = 0.12f) else (if (LocalIsDarkTheme.current) Color(0xFF1B1B1E) else Color(0xFFF8FAFC)))
-                .border(0.5.dp, if (hasGrades) TeacherNeon.copy(alpha = 0.35f) else (if (LocalIsDarkTheme.current) Color(0xFF2E2E32) else Color(0xFFCBD5E1)), RoundedCornerShape(12.dp))
-                .padding(horizontal = 10.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(if (hasGrades) TeacherNeon else Color(0xFF94A3B8))
-            )
             Text(
-                text = if (hasGrades) "Aktif Dinilai" else "Belum Dinilai",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (hasGrades) TeacherNeon else TextTertiary
+                text = headerTitleText,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = TextPrimary
             )
+
+            Spacer(Modifier.height(4.dp))
+
             Text(
-                text = if (hasGrades) "• Rerata %.1f".format(avgScore) else "• Menunggu input nilai",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
+                text = headerSubtitleText,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Normal,
                 color = TextSecondary
             )
-        }
 
-        Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(14.dp))
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(if (LocalIsDarkTheme.current) Color(0xFF1B1B1E) else Color(0xFFF8FAFC))
-                .border(0.5.dp, if (LocalIsDarkTheme.current) Color(0xFF2E2E32) else Color(0xFFE2E8F0), RoundedCornerShape(14.dp))
-                .padding(vertical = 10.dp, horizontal = 14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(
-                    text = "Modul / Pelajaran",
-                    fontSize = 11.sp,
-                    color = TextTertiary,
-                    fontWeight = FontWeight.Medium
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = "${subjects.size} Modul",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
-                )
-            }
-
-            Box(
+            Row(
                 modifier = Modifier
-                    .width(1.dp)
-                    .height(26.dp)
-                    .background(if (LocalIsDarkTheme.current) Color(0xFF2E2E32) else Color(0xFFE2E8F0))
-            )
-
-            Column {
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (hasGrades) TeacherNeon.copy(alpha = 0.12f) else innerChipBg)
+                    .border(0.8.dp, if (hasGrades) TeacherNeon.copy(alpha = 0.35f) else innerChipBorder, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(if (hasGrades) TeacherNeon else Color(0xFF94A3B8))
+                )
                 Text(
-                    text = "Target KKTP",
+                    text = if (hasGrades) "Aktif Dinilai" else "Belum Dinilai",
                     fontSize = 11.sp,
-                    color = TextTertiary,
-                    fontWeight = FontWeight.Medium
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = "75",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .height(26.dp)
-                    .background(if (LocalIsDarkTheme.current) Color(0xFF2E2E32) else Color(0xFFE2E8F0))
-            )
-
-            Column {
-                Text(
-                    text = "Ketercapaian",
-                    fontSize = 11.sp,
-                    color = TextTertiary,
-                    fontWeight = FontWeight.Medium
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = passRateText,
-                    fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (hasGrades) TeacherNeon else TextTertiary
                 )
+                Text(
+                    text = if (hasGrades) "• Rerata %.1f".format(avgScore) else "• Menunggu input nilai",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = TextSecondary
+                )
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (isDark) Color(0xFF161618) else Color.White.copy(alpha = 0.85f))
+                    .border(0.8.dp, innerChipBorder, RoundedCornerShape(14.dp))
+                    .padding(vertical = 10.dp, horizontal = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "Modul / Pelajaran",
+                        fontSize = 11.sp,
+                        color = TextTertiary,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "${subjects.size} Modul",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(26.dp)
+                        .background(innerChipBorder)
+                )
+
+                Column {
+                    Text(
+                        text = "Target KKTP",
+                        fontSize = 11.sp,
+                        color = TextTertiary,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "75",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(26.dp)
+                        .background(innerChipBorder)
+                )
+
+                Column {
+                    Text(
+                        text = "Ketercapaian",
+                        fontSize = 11.sp,
+                        color = TextTertiary,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = passRateText,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (hasGrades) TeacherNeon else TextTertiary
+                    )
+                }
             }
         }
     }
@@ -1739,12 +1715,12 @@ fun TeacherSubjectGradeCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(cardBg)
             .border(
                 width = 1.dp,
                 color = if (isGraded) accentColor.copy(alpha = 0.35f) else cardBorder,
-                shape = RoundedCornerShape(22.dp)
+                shape = RoundedCornerShape(18.dp)
             )
             .clickable(onClick = onClick)
             .padding(14.dp)
@@ -1888,9 +1864,9 @@ fun TeacherSubjectGradeCard(
 
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(22.dp))
+                        .clip(RoundedCornerShape(10.dp))
                         .background(accentColor.copy(alpha = 0.1f))
-                        .border(1.dp, accentColor.copy(alpha = 0.25f), RoundedCornerShape(20.dp))
+                        .border(0.8.dp, accentColor.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Row(

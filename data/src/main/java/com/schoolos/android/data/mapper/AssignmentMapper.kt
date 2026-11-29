@@ -62,6 +62,7 @@ fun AssignmentDto.toDomain() = Assignment(
     teacherName = teacherName,
     questions = questions.map { it.toDomain() },
     releaseAt = releaseAt,
+    thumbnailUrl = thumbnailUrl,
     hasGameQuestions = hasGameQuestions,
     totalStudents = totalStudents ?: 0,
     submittedCount = submittedCount ?: 0,

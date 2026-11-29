@@ -290,11 +290,15 @@ fun AssignmentDetailScreen(
                                     onInteractiveAnswerChanged = { qId, json ->
                                         interactiveAnswers = interactiveAnswers + (qId to json)
                                     },
-                                    attachedFileUrl = state.attachedFileUrl,
-                                    attachedFileName = state.attachedFileName,
-                                    isUploadingFile = state.isUploadingFile,
-                                    onPickAttachment = { attachmentPickerLauncher.launch("*/*") },
-                                    onClearAttachment = viewModel::clearAttachment,
+                                    attachedFileUrl = if (a.allowsFileSubmission) state.attachedFileUrl else null,
+                                    attachedFileName = if (a.allowsFileSubmission) state.attachedFileName else null,
+                                    isUploadingFile = if (a.allowsFileSubmission) state.isUploadingFile else false,
+                                    onPickAttachment = if (a.allowsFileSubmission) {
+                                        { attachmentPickerLauncher.launch("*/*") }
+                                    } else {
+                                        null
+                                    },
+                                    onClearAttachment = if (a.allowsFileSubmission) viewModel::clearAttachment else null,
                                 )
                             }
                         }

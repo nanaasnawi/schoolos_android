@@ -17,6 +17,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -746,19 +747,21 @@ fun EmptyState(
     }
 }
 
-// ─── Loading State — MODERN SKELETON SHIMMER ─────────────────────────────────
+// ─── Loading State — MODERN SYNCHRONIZED SKELETON SHIMMER ───────────────────
 @Composable
 fun LoadingState(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        ShimmerHeroHeader()
-        ShimmerFilterChips()
-        repeat(3) {
-            ShimmerCard()
+    ShimmerScope {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            ShimmerHeroHeader()
+            ShimmerFilterChips()
+            repeat(3) {
+                ShimmerCard()
+            }
         }
     }
 }
@@ -1245,4 +1248,112 @@ fun subjectGradient(subject: String): List<Color> = when {
     subject.contains("Bahasa Indonesia", ignoreCase = true) -> listOf(TeacherNeon, NeonBlue)
     subject.contains("Bahasa Inggris", ignoreCase = true)   -> listOf(NeonWarning, ParentNeon)
     else                                                    -> listOf(NeonBlue, StudentNeon)
+}
+
+/**
+ * Shared flagship Hero Card container matching the Student Home editorial surface:
+ * - Light mode: luminous 3-stop soft-tinted white gradient, gentle ambient shadow, 0.8.dp hairline border.
+ * - Dark mode: matte obsidian charcoal gradient (`#16171C -> #111114`) so the hero integrates cleanly
+ *   with `#000000` OLED background and `#111113` content cards without looking like an odd navy block.
+ */
+@Composable
+fun ExecutiveHeroSurface(
+    modifier: Modifier = Modifier,
+    accentColor: Color = if (LocalIsDarkTheme.current) Color(0xFF60A5FA) else Color(0xFF1D4ED8),
+    lightGradientColors: List<Color> = listOf(Color(0xFFFFFFFF), Color(0xFFF1F6FF), Color(0xFFE3ECFF)),
+    lightBorderColor: Color = Color(0xFFDCE8FF),
+    cornerRadius: Dp = 24.dp,
+    onClick: (() -> Unit)? = null,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val isDark = LocalIsDarkTheme.current
+    val bgBrush = if (isDark) {
+        Brush.linearGradient(listOf(Color(0xFF16171C), Color(0xFF111114)))
+    } else {
+        Brush.linearGradient(lightGradientColors)
+    }
+    val borderColor = if (isDark) Color(0xFF24262E) else lightBorderColor
+    val shape = RoundedCornerShape(cornerRadius)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = if (isDark) 0.dp else 12.dp,
+                shape = shape,
+                ambientColor = accentColor.copy(alpha = 0.08f),
+                spotColor = accentColor.copy(alpha = 0.14f),
+            )
+            .clip(shape)
+            .background(bgBrush)
+            .border(0.8.dp, borderColor, shape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+    ) {
+        Canvas(modifier = Modifier.matchParentSize()) {
+            drawCircle(
+                color = accentColor.copy(alpha = if (isDark) 0.055f else 0.06f),
+                radius = size.minDimension * 0.48f,
+                center = Offset(size.width * 0.92f, size.height * 0.14f),
+            )
+            drawCircle(
+                color = accentColor.copy(alpha = if (isDark) 0.025f else 0.04f),
+                radius = size.minDimension * 0.30f,
+                center = Offset(size.width * 0.78f, size.height * 0.04f),
+            )
+        }
+        content()
+    }
+}
+
+/**
+ * Shared editorial section header matching the Home screen hierarchy.
+ */
+@Composable
+fun ExecutiveSectionHeader(
+    title: String,
+    subtitle: String? = null,
+    actionText: String? = null,
+    accentColor: Color = if (LocalIsDarkTheme.current) Color(0xFF60A5FA) else Color(0xFF1D4ED8),
+    onActionClick: (() -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = if (subtitle != null) Alignment.Top else Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = title,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary,
+                letterSpacing = (-0.2).sp,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    fontSize = 11.5.sp,
+                    color = TextSecondary,
+                    lineHeight = 15.sp,
+                )
+            }
+        }
+        if (!actionText.isNullOrBlank() && onActionClick != null) {
+            Text(
+                text = actionText,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = accentColor,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(onClick = onActionClick)
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+            )
+        }
+    }
 }

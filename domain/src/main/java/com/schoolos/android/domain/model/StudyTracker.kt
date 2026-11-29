@@ -31,4 +31,6 @@ data class StudyTrackerItem(
     val badgeVariant: String, // "success", "warning", "danger", "info", "neutral"
     val reasonNote: String?,
     val actionUrl: String,
+    val thumbnailUrl: String? = null,
+    val teacherName: String? = null,
 )

@@ -39,6 +39,8 @@ class QuizListViewModel @Inject constructor(
 
     private val classId = ""
     private var hasLoadedInitialData: Boolean = false
+    private var lastLoadedAuthKey: String? = null
+    private var loadJob: kotlinx.coroutines.Job? = null
 
     private var subjectFilter: String? = savedStateHandle.get<String>("subjectId")?.takeIf { it.isNotBlank() }
     private var classFilter: String? = savedStateHandle.get<String>("className")?.takeIf { it.isNotBlank() }
@@ -63,12 +65,14 @@ class QuizListViewModel @Inject constructor(
                 }
                 teacherSubject = if (isTeacher) auth.subject?.trim()?.takeIf { it.isNotBlank() } else null
                 _state.value = _state.value.copy(userRole = role)
-                if (hasLoadedInitialData) {
+
+                val authKey = "$role|$isPrincipal|$studentEnrolledClass|$teacherSubject"
+                if (lastLoadedAuthKey != authKey) {
+                    lastLoadedAuthKey = authKey
                     load()
                 }
             }
         }
-        load()
     }
 
     fun refresh(isPullRefresh: Boolean = false) {
@@ -79,13 +83,19 @@ class QuizListViewModel @Inject constructor(
         load()
     }
 
+    fun refreshSilently() {
+        if (!hasLoadedInitialData) return
+        load()
+    }
+
     fun forceRefresh() {
         _state.value = _state.value.copy(isRefreshing = true)
         load()
     }
 
     private fun load() {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             _state.value = _state.value.copy(
                 isLoading = !hasLoadedInitialData && _state.value.quizzes.isEmpty(),
                 error = null,

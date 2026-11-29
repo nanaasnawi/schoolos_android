@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -145,11 +146,11 @@ fun RombelStudentsScreen(
     var supervisionTab by remember(className) { mutableStateOf(if (isSupervisionMode) 0 else 1) }
 
     val isDark = LocalIsDarkTheme.current
-    val screenBg = if (isDark) Color(0xFF09090B) else Color(0xFFF8FAFC)
+    val screenBg = CosmicBlack
     val cardBg = if (isDark) Color(0xFF111113) else Color.White
-    val cardBorder = if (isDark) Color(0xFF232326) else Color(0xFFE2E8F0)
-    val innerCardBg = if (isDark) Color(0xFF1B1B1E) else Color(0xFFF8FAFC)
-    val innerCardBorder = if (isDark) Color(0xFF2E2E32) else Color(0xFFE2E8F0)
+    val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
+    val innerCardBg = if (isDark) Color(0xFF161618) else Color(0xFFF8FAFC)
+    val innerCardBorder = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
     val textPrimary = if (isDark) Color.White else Color(0xFF0F172A)
     val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
     val textTertiary = if (isDark) Color(0xFF64748B) else Color(0xFF94A3B8)
@@ -211,46 +212,35 @@ fun RombelStudentsScreen(
             onBack = onBack,
         )
 
-        // ── DUAL TAB SEGMENTED CONTROL (Supervisi 13 Rombel vs Seluruh WB) ──
+        // ── EDITORIAL UNDERLINE TAB CONTROL (Supervisi Rombel vs Seluruh WB) ──
         if (isSupervisionMode) {
-            Surface(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                shape = RoundedCornerShape(14.dp),
-                color = innerCardBg,
-                border = androidx.compose.foundation.BorderStroke(1.dp, innerCardBorder)
+                    .background(CosmicBlack)
+                    .padding(horizontal = 16.dp),
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     val tab0Selected = supervisionTab == 0
-                    Box(
+                    Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (tab0Selected) TeacherNeon.copy(alpha = 0.18f) else Color.Transparent)
-                            .border(
-                                width = if (tab0Selected) 1.dp else 0.dp,
-                                color = if (tab0Selected) TeacherNeon.copy(alpha = 0.45f) else Color.Transparent,
-                                shape = RoundedCornerShape(10.dp)
-                            )
                             .clickable { supervisionTab = 0 }
-                            .padding(vertical = 9.dp),
-                        contentAlignment = Alignment.Center
+                            .padding(vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Default.School,
                                 contentDescription = null,
                                 tint = if (tab0Selected) TeacherNeon else textTertiary,
-                                modifier = Modifier.size(15.dp)
+                                modifier = Modifier.size(15.dp),
                             )
                             Text(
                                 text = if (isPrincipal) {
@@ -258,48 +248,63 @@ fun RombelStudentsScreen(
                                 } else {
                                     if (rombelCount > 0) "Supervisi $rombelCount Rombel" else "Rombel Diampu"
                                 },
-                                fontSize = 11.5.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = if (tab0Selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (tab0Selected) TeacherNeon else textSecondary
+                                color = if (tab0Selected) TeacherNeon else textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
+                        Spacer(Modifier.height(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.55f)
+                                .height(2.5.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(if (tab0Selected) TeacherNeon else Color.Transparent),
+                        )
                     }
 
                     val tab1Selected = supervisionTab == 1
-                    Box(
+                    Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (tab1Selected) NeonBlue.copy(alpha = 0.18f) else Color.Transparent)
-                            .border(
-                                width = if (tab1Selected) 1.dp else 0.dp,
-                                color = if (tab1Selected) NeonBlue.copy(alpha = 0.45f) else Color.Transparent,
-                                shape = RoundedCornerShape(10.dp)
-                            )
                             .clickable { supervisionTab = 1 }
-                            .padding(vertical = 9.dp),
-                        contentAlignment = Alignment.Center
+                            .padding(vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Default.People,
                                 contentDescription = null,
-                                tint = if (tab1Selected) NeonBlue else textTertiary,
-                                modifier = Modifier.size(15.dp)
+                                tint = if (tab1Selected) TeacherNeon else textTertiary,
+                                modifier = Modifier.size(15.dp),
                             )
                             Text(
                                 text = "$studentLabel (${students.size})",
-                                fontSize = 11.5.sp,
+                                fontSize = 12.5.sp,
                                 fontWeight = if (tab1Selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (tab1Selected) NeonBlue else textSecondary
+                                color = if (tab1Selected) TeacherNeon else textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
+                        Spacer(Modifier.height(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(0.55f)
+                                .height(2.5.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(if (tab1Selected) TeacherNeon else Color.Transparent),
+                        )
                     }
                 }
+                HorizontalDivider(color = cardBorder, thickness = 0.8.dp)
             }
+            Spacer(Modifier.height(6.dp))
         }
 
         PullRefreshContainer(
@@ -461,7 +466,7 @@ fun RombelStudentsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp),
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = cardBg,
                 border = androidx.compose.foundation.BorderStroke(1.dp, cardBorder)
             ) {
@@ -497,7 +502,7 @@ fun RombelStudentsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp),
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = cardBg,
                 border = androidx.compose.foundation.BorderStroke(1.dp, cardBorder)
             ) {
@@ -790,7 +795,7 @@ private fun StudentAttendanceCard(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cardBg,
         border = androidx.compose.foundation.BorderStroke(1.dp, cardBorder)
     ) {
@@ -849,8 +854,8 @@ private fun StudentAttendanceCard(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(NeonBlue.copy(alpha = 0.12f))
-                        .border(0.5.dp, NeonBlue.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
+                        .background(TeacherNeon.copy(alpha = 0.12f))
+                        .border(0.5.dp, TeacherNeon.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -1005,7 +1010,7 @@ private fun RombelSupervisionView(
 
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(18.dp),
                 color = cardBg,
                 border = androidx.compose.foundation.BorderStroke(1.dp, cardBorder),
             ) {
@@ -1116,7 +1121,7 @@ private fun RombelSupervisionView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onRombelClick(cls.name) },
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(18.dp),
                     color = cardBg,
                     border = androidx.compose.foundation.BorderStroke(1.dp, cardBorder),
                 ) {

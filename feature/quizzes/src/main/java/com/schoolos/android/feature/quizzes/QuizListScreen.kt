@@ -29,6 +29,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -77,6 +81,7 @@ import com.schoolos.android.core.auth.isTeacherRole
 import com.schoolos.android.core.auth.resolveRoleDisplay
 import com.schoolos.android.core.designsystem.CosmicBlack
 import com.schoolos.android.core.designsystem.ErrorState
+import com.schoolos.android.core.designsystem.ExecutiveHeroSurface
 import com.schoolos.android.core.designsystem.ExecutiveTopBar
 import com.schoolos.android.core.designsystem.LoadingState
 import com.schoolos.android.core.designsystem.LocalIsDarkTheme
@@ -114,10 +119,19 @@ fun QuizListScreen(
     val nowMs = rememberTickerMillis(1000L)
 
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var hasLeftForeground by remember { mutableStateOf(false) }
     DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                viewModel.forceRefresh()
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE,
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> hasLeftForeground = true
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> {
+                    if (hasLeftForeground) {
+                        hasLeftForeground = false
+                        viewModel.refreshSilently()
+                    }
+                }
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -141,20 +155,24 @@ fun QuizListScreen(
         }
     }
 
+    val isStudentDone: (Quiz) -> Boolean = { q ->
+        q.studentHasCompleted ||
+            q.studentAttemptStatus?.lowercase() in listOf("completed", "submitted", "graded")
+    }
+
     val statusMatchedQuizzes = remember(searchMatchedQuizzes, statusFilter, isTeacher) {
         when (statusFilter) {
             "LIVE" -> searchMatchedQuizzes.filter { q ->
-                if (!isTeacher) {
-                    val done = q.studentHasCompleted || q.studentAttemptStatus?.lowercase() in listOf("completed", "submitted", "graded")
-                    !done && q.effectivePhase == "LIVE"
-                } else {
-                    q.effectivePhase == "LIVE"
-                }
+                if (!isTeacher) !isStudentDone(q) && q.effectivePhase == "LIVE"
+                else q.effectivePhase == "LIVE"
             }
-            "UPCOMING" -> searchMatchedQuizzes.filter { it.effectivePhase == "UPCOMING" }
+            "UPCOMING" -> searchMatchedQuizzes.filter { q ->
+                if (!isTeacher) !isStudentDone(q) && q.effectivePhase == "UPCOMING"
+                else q.effectivePhase == "UPCOMING"
+            }
             "DRAFT" -> searchMatchedQuizzes.filter { it.effectivePhase == "DRAFT" }
             "ENDED" -> searchMatchedQuizzes.filter { q ->
-                q.effectivePhase == "ENDED" || (!isTeacher && (q.studentHasCompleted || q.studentAttemptStatus?.lowercase() in listOf("completed", "submitted", "graded")))
+                q.effectivePhase == "ENDED" || (!isTeacher && isStudentDone(q))
             }
             else -> searchMatchedQuizzes
         }
@@ -166,9 +184,7 @@ fun QuizListScreen(
     val endedStaffQuizzes = statusMatchedQuizzes.filter { it.effectivePhase == "ENDED" }
 
     val doneStudentQuizzes = statusMatchedQuizzes.filter {
-        it.effectivePhase == "ENDED" ||
-            it.studentHasCompleted ||
-            it.studentAttemptStatus?.lowercase() in listOf("completed", "submitted", "graded")
+        it.effectivePhase == "ENDED" || isStudentDone(it)
     }
     val upcomingStudentQuizzes = statusMatchedQuizzes.filter {
         it !in doneStudentQuizzes && it.effectivePhase == "UPCOMING"
@@ -180,17 +196,70 @@ fun QuizListScreen(
     val sessionsById = remember(state.proctorSchedule) {
         state.proctorSchedule?.sessions?.associateBy { it.id }.orEmpty()
     }
-    val filteredScheduleSessions = remember(state.proctorSchedule, queryLower, statusFilter) {
-        val base = state.proctorSchedule?.sessions.orEmpty()
-        base.filter { s ->
-            val matchQ = queryLower.isEmpty() ||
+
+    // Unified schedule sessions: merge backend proctor sessions with state.quizzes so
+    // Jadwal & Pantau, Hero Card, and horizontal filter pills ALWAYS stay 100% consistent
+    // even when /proctoring/schedule lags or scopes differently from subject-assigned quizzes.
+    val effectiveScheduleSessions = remember(state.quizzes, sessionsById) {
+        state.quizzes.map { q ->
+            val backendSess = sessionsById[q.id]
+            val normalizedPhase = backendSess?.examPhase
+                ?.trim()
+                ?.uppercase()
+                ?.takeIf { it in listOf("LIVE", "UPCOMING", "DRAFT", "ENDED") }
+                ?: q.effectivePhase
+            if (backendSess != null) {
+                backendSess.copy(examPhase = normalizedPhase)
+            } else {
+                com.schoolos.android.domain.model.QuizProctorSessionOverview(
+                    id = q.id,
+                    title = q.title,
+                    subjectName = q.subjectName,
+                    classId = q.classId,
+                    className = q.effectiveDisplayClass ?: q.className,
+                    teacherId = q.teacherId,
+                    teacherName = q.teacherName,
+                    examMode = q.examMode,
+                    assessmentCategory = q.assessmentCategory ?: "FORMATIVE",
+                    status = q.status,
+                    examPhase = normalizedPhase,
+                    durationMinutes = q.timeLimitMinutes ?: 30,
+                    questionsCount = q.questionsCount,
+                    passingScore = q.passingScore,
+                    examToken = q.examToken,
+                    requiresToken = q.requiresToken || !q.examToken.isNullOrBlank(),
+                    tokenExpiresAt = q.tokenExpiresAt,
+                    startAt = q.startAt,
+                    endAt = q.endAt,
+                    releaseAt = q.releaseAt,
+                    secondsUntilStart = q.secondsUntilStart,
+                    secondsRemaining = q.secondsRemaining,
+                )
+            }
+        }
+    }
+
+    val searchMatchedScheduleSessions = remember(effectiveScheduleSessions, queryLower) {
+        if (queryLower.isEmpty()) {
+            effectiveScheduleSessions
+        } else {
+            effectiveScheduleSessions.filter { s ->
                 s.title.lowercase().contains(queryLower) ||
-                (s.subjectName?.lowercase()?.contains(queryLower) == true) ||
-                (s.className?.lowercase()?.contains(queryLower) == true) ||
-                (s.teacherName?.lowercase()?.contains(queryLower) == true) ||
-                (s.examToken?.lowercase()?.contains(queryLower) == true)
-            val matchStatus = statusFilter == "ALL" || s.examPhase.equals(statusFilter, ignoreCase = true)
-            matchQ && matchStatus
+                    (s.subjectName?.lowercase()?.contains(queryLower) == true) ||
+                    (s.className?.lowercase()?.contains(queryLower) == true) ||
+                    (s.teacherName?.lowercase()?.contains(queryLower) == true) ||
+                    (s.examToken?.lowercase()?.contains(queryLower) == true)
+            }
+        }
+    }
+
+    val filteredScheduleSessions = remember(searchMatchedScheduleSessions, statusFilter) {
+        if (statusFilter == "ALL") {
+            searchMatchedScheduleSessions
+        } else {
+            searchMatchedScheduleSessions.filter { s ->
+                s.examPhase.equals(statusFilter, ignoreCase = true)
+            }
         }
     }
 
@@ -375,6 +444,7 @@ fun QuizListScreen(
                                         TeacherProctorHeroBanner(
                                             isPrincipal = isPrincipal,
                                             quizzes = state.quizzes,
+                                            effectiveSessions = effectiveScheduleSessions,
                                             schedule = state.proctorSchedule,
                                             widthClass = widthClass,
                                         )
@@ -407,7 +477,7 @@ fun QuizListScreen(
                                         StaffHubModeTabs(
                                             selectedTab = staffMainTab,
                                             onSelectTab = { staffMainTab = it },
-                                            scheduleCount = state.proctorSchedule?.sessions?.size ?: state.quizzes.size,
+                                            scheduleCount = effectiveScheduleSessions.size,
                                             conflictCount = state.proctorSchedule?.summary?.conflictCount ?: 0,
                                         )
                                     }
@@ -415,13 +485,38 @@ fun QuizListScreen(
 
                                 // Search + Status Filter Chips
                                 item(key = "search-and-filter") {
+                                    val chipCounts = if (isTeacher && staffMainTab == 1) {
+                                        QuizFilterChipCounts(
+                                            all = searchMatchedScheduleSessions.size,
+                                            live = searchMatchedScheduleSessions.count { it.examPhase.equals("LIVE", ignoreCase = true) },
+                                            upcoming = searchMatchedScheduleSessions.count { it.examPhase.equals("UPCOMING", ignoreCase = true) },
+                                            draft = searchMatchedScheduleSessions.count { it.examPhase.equals("DRAFT", ignoreCase = true) },
+                                            ended = searchMatchedScheduleSessions.count { it.examPhase.equals("ENDED", ignoreCase = true) },
+                                        )
+                                    } else if (isTeacher) {
+                                        QuizFilterChipCounts(
+                                            all = searchMatchedQuizzes.size,
+                                            live = searchMatchedQuizzes.count { it.effectivePhase == "LIVE" },
+                                            upcoming = searchMatchedQuizzes.count { it.effectivePhase == "UPCOMING" },
+                                            draft = searchMatchedQuizzes.count { it.effectivePhase == "DRAFT" },
+                                            ended = searchMatchedQuizzes.count { it.effectivePhase == "ENDED" },
+                                        )
+                                    } else {
+                                        QuizFilterChipCounts(
+                                            all = searchMatchedQuizzes.size,
+                                            live = searchMatchedQuizzes.count { !isStudentDone(it) && it.effectivePhase == "LIVE" },
+                                            upcoming = searchMatchedQuizzes.count { !isStudentDone(it) && it.effectivePhase == "UPCOMING" },
+                                            draft = 0,
+                                            ended = searchMatchedQuizzes.count { it.effectivePhase == "ENDED" || isStudentDone(it) },
+                                        )
+                                    }
                                     QuizSearchAndFilterBar(
                                         query = searchQuery,
                                         onQueryChange = { searchQuery = it },
                                         selectedStatus = statusFilter,
                                         onSelectStatus = { statusFilter = it },
                                         isTeacher = isTeacher,
-                                        quizzes = state.quizzes,
+                                        counts = chipCounts,
                                     )
                                 }
 
@@ -573,6 +668,14 @@ private fun StaffHubModeTabs(
     }
 }
 
+private data class QuizFilterChipCounts(
+    val all: Int,
+    val live: Int,
+    val upcoming: Int,
+    val draft: Int,
+    val ended: Int,
+)
+
 @Composable
 private fun QuizSearchAndFilterBar(
     query: String,
@@ -580,16 +683,16 @@ private fun QuizSearchAndFilterBar(
     selectedStatus: String,
     onSelectStatus: (String) -> Unit,
     isTeacher: Boolean,
-    quizzes: List<Quiz>,
+    counts: QuizFilterChipCounts,
 ) {
     val isDark = LocalIsDarkTheme.current
-    val inputBg = if (isDark) Color(0xFF141416) else Color.White
-    val inputBorder = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
+    val inputBg = if (isDark) Color(0xFF111113) else Color.White
+    val inputBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
     val textPrimary = if (isDark) Color(0xFFF4F4F5) else Color(0xFF0F172A)
     val textSecondary = if (isDark) Color(0xFFA1A1AA) else Color(0xFF64748B)
     val accent = if (isTeacher) TeacherNeon else StudentNeon
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedTextField(
             value = query,
             onValueChange = onQueryChange,
@@ -617,7 +720,7 @@ private fun QuizSearchAndFilterBar(
                     }
                 }
             },
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(16.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = inputBg,
                 unfocusedContainerColor = inputBg,
@@ -629,50 +732,51 @@ private fun QuizSearchAndFilterBar(
             modifier = Modifier.fillMaxWidth(),
         )
 
-        val liveCount = quizzes.count { it.effectivePhase == "LIVE" }
-        val upcomingCount = quizzes.count { it.effectivePhase == "UPCOMING" }
-        val draftCount = quizzes.count { it.effectivePhase == "DRAFT" }
-        val endedCount = quizzes.count { it.effectivePhase == "ENDED" }
-
         val chips = if (isTeacher) {
             listOf(
-                "ALL" to "Semua (${quizzes.size})",
-                "LIVE" to "Live ($liveCount)",
-                "UPCOMING" to "Terjadwal ($upcomingCount)",
-                "DRAFT" to "Draf ($draftCount)",
-                "ENDED" to "Berakhir ($endedCount)",
+                "ALL" to "Semua (${counts.all})",
+                "LIVE" to "Live (${counts.live})",
+                "UPCOMING" to "Terjadwal (${counts.upcoming})",
+                "DRAFT" to "Draf (${counts.draft})",
+                "ENDED" to "Berakhir (${counts.ended})",
             )
         } else {
             listOf(
-                "ALL" to "Semua (${quizzes.size})",
-                "LIVE" to "Dibuka ($liveCount)",
-                "UPCOMING" to "Terjadwal ($upcomingCount)",
-                "ENDED" to "Selesai ($endedCount)",
+                "ALL" to "Semua (${counts.all})",
+                "LIVE" to "Dibuka (${counts.live})",
+                "UPCOMING" to "Terjadwal (${counts.upcoming})",
+                "ENDED" to "Selesai (${counts.ended})",
             )
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
+        val chipRowState = rememberLazyListState()
+        val selectedIndex = chips.indexOfFirst { it.first == selectedStatus }.coerceAtLeast(0)
+        LaunchedEffect(selectedIndex) {
+            chipRowState.animateScrollToItem(selectedIndex)
+        }
+
+        LazyRow(
+            state = chipRowState,
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(end = 8.dp),
         ) {
-            chips.forEach { (key, label) ->
+            itemsIndexed(chips, key = { _, item -> item.first }) { _, (key, label) ->
                 val isSelected = selectedStatus == key
                 Surface(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .clickable { onSelectStatus(key) },
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (isSelected) accent.copy(alpha = 0.14f) else inputBg,
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (isSelected) accent else inputBg,
                     border = BorderStroke(1.dp, if (isSelected) accent else inputBorder),
                 ) {
                     Text(
                         text = label,
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) accent else textSecondary,
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                        color = if (isSelected) Color.White else textSecondary,
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
                         maxLines = 1,
                         softWrap = false,
                     )
@@ -693,29 +797,25 @@ private fun StudentQuizHeroBanner(
     onOpenSpotlight: (String) -> Unit,
 ) {
     val isDark = LocalIsDarkTheme.current
-    val cardBg = if (isDark) Color(0xFF111113) else Color.White
-    val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
-    val innerCardBg = if (isDark) Color(0xFF161618) else Color(0xFFF8FAFC)
-    val innerCardBorder = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
-    val textPrimary = if (isDark) Color(0xFFF4F4F5) else Color(0xFF0F172A)
-    val textSecondary = if (isDark) Color(0xFFA1A1AA) else Color(0xFF64748B)
+    val innerCardBg = if (isDark) Color(0xFF16171C) else Color.White
+    val innerCardBorder = if (isDark) Color(0xFF262830) else Color(0xFFE2E8F0)
+    val textPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
     val textTertiary = if (isDark) Color(0xFF71717A) else Color(0xFF94A3B8)
-    val studentAccent = if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
+    val studentAccent = StudentNeon
 
     val progressFraction = if (totalCount > 0) doneCount.toFloat() / totalCount.toFloat() else 0f
     val animatedProgress by animateFloatAsState(targetValue = progressFraction, label = "quizProgress")
     val completionPercent = (progressFraction * 100).toInt()
     val allDone = activeCount == 0 && upcomingCount == 0 && totalCount > 0
 
-    Surface(
+    ExecutiveHeroSurface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = cardBg,
-        border = BorderStroke(1.dp, cardBorder),
-        shadowElevation = 0.dp,
+        accentColor = studentAccent,
+        cornerRadius = 24.dp,
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
@@ -724,9 +824,9 @@ private fun StudentQuizHeroBanner(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = studentAccent.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, studentAccent.copy(alpha = 0.35f)),
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isDark) Color(0xFF1B1D24) else Color.White,
+                    border = BorderStroke(0.8.dp, if (isDark) Color(0xFF2A2D37) else Color(0xFFDCE8FF)),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -739,9 +839,9 @@ private fun StudentQuizHeroBanner(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(10.dp),
                     color = if (allDone) (if (isDark) Color(0xFF064E3B) else Color(0xFFDCFCE7)) else innerCardBg,
-                    border = BorderStroke(1.dp, if (allDone) NeonSuccess.copy(alpha = 0.5f) else innerCardBorder),
+                    border = BorderStroke(0.8.dp, if (allDone) NeonSuccess.copy(alpha = 0.5f) else innerCardBorder),
                 ) {
                     Text(
                         text = if (allDone) "Semua Selesai" else "$completionPercent% Tuntas",
@@ -879,34 +979,33 @@ private fun StudentQuizHeroBanner(
 private fun TeacherProctorHeroBanner(
     isPrincipal: Boolean,
     quizzes: List<Quiz>,
+    effectiveSessions: List<com.schoolos.android.domain.model.QuizProctorSessionOverview>,
     schedule: QuizProctorScheduleDashboard?,
     widthClass: QuizWindowWidthClass,
 ) {
     val isDark = LocalIsDarkTheme.current
-    val cardBg = if (isDark) Color(0xFF111113) else Color.White
-    val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
-    val innerCardBg = if (isDark) Color(0xFF161618) else Color(0xFFF8FAFC)
-    val innerCardBorder = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
-    val textPrimary = if (isDark) Color(0xFFF4F4F5) else Color(0xFF0F172A)
-    val textSecondary = if (isDark) Color(0xFFA1A1AA) else Color(0xFF64748B)
+    val innerCardBg = if (isDark) Color(0xFF16171C) else Color.White
+    val innerCardBorder = if (isDark) Color(0xFF262830) else Color(0xFFE2E8F0)
+    val textPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val textSecondary = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
     val textTertiary = if (isDark) Color(0xFF71717A) else Color(0xFF94A3B8)
-    val teacherAccent = if (isDark) Color(0xFF10B981) else Color(0xFF059669)
+    val teacherAccent = TeacherNeon
     val warningColor = if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
 
-    val liveCount = schedule?.summary?.liveCount ?: quizzes.count { it.effectivePhase == "LIVE" }
-    val upcomingCount = schedule?.summary?.upcomingCount ?: quizzes.count { it.effectivePhase == "UPCOMING" }
+    val liveCount = effectiveSessions.count { it.examPhase.equals("LIVE", ignoreCase = true) }
+    val upcomingCount = effectiveSessions.count { it.examPhase.equals("UPCOMING", ignoreCase = true) }
     val tokenCount = quizzes.count { !it.examToken.isNullOrBlank() }
     val flaggedOrConflict = (schedule?.summary?.flaggedStudentsTotal ?: 0L) + (schedule?.summary?.conflictCount?.toLong() ?: 0L)
 
-    Surface(
+    ExecutiveHeroSurface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = cardBg,
-        border = BorderStroke(1.dp, cardBorder),
-        shadowElevation = 0.dp,
+        accentColor = teacherAccent,
+        lightGradientColors = listOf(Color(0xFFFFFFFF), Color(0xFFF0FDF4), Color(0xFFDCFCE7)),
+        lightBorderColor = Color(0xFFBBF7D0),
+        cornerRadius = 24.dp,
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
@@ -915,9 +1014,9 @@ private fun TeacherProctorHeroBanner(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = teacherAccent.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, teacherAccent.copy(alpha = 0.35f)),
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isDark) Color(0xFF1B1D24) else Color.White,
+                    border = BorderStroke(0.8.dp, if (isDark) Color(0xFF2A2D37) else Color(0xFFBBF7D0)),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -936,9 +1035,9 @@ private fun TeacherProctorHeroBanner(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(10.dp),
                     color = innerCardBg,
-                    border = BorderStroke(1.dp, innerCardBorder),
+                    border = BorderStroke(0.8.dp, innerCardBorder),
                 ) {
                     Text(
                         text = "${quizzes.size} Paket Ujian",

@@ -27,6 +27,9 @@ data class AssignmentListUiState(
     val subjectFilter: String? = null,
     val classFilter: String? = null,
     val dateFilter: String? = null,
+    val searchQuery: String = "",
+    val selectedSubjectChip: String? = null,
+    val availableSubjects: List<String> = emptyList(),
 )
 
 @HiltViewModel
@@ -41,6 +44,7 @@ class AssignmentListViewModel @Inject constructor(
 
     private val classId = ""
     private var hasLoadedInitialData: Boolean = false
+    private var rawAssignments: List<Assignment> = emptyList()
 
     /** Optional subject filter passed via navigation (e.g. from a session detail). */
     private var subjectFilter: String? = savedStateHandle.get<String>("subjectId")?.takeIf { it.isNotBlank() }
@@ -98,54 +102,8 @@ class AssignmentListViewModel @Inject constructor(
             repository.getAssignments(classId)
                 .onSuccess { assignments ->
                     hasLoadedInitialData = true
-                    var filtered = assignments
-
-                    // 1. Strict class scoping for students (prevents cross-class leakage) or explicit class filter
-                    val effectiveClass = classFilter ?: studentEnrolledClass
-                    if (effectiveClass != null) {
-                        filtered = filtered.filter { a ->
-                            com.schoolos.android.core.designsystem.matchesClassFilter(a.className, effectiveClass) ||
-                            (a.className.isNullOrBlank() && com.schoolos.android.core.designsystem.matchesClassFilter(a.title, effectiveClass))
-                        }
-                    }
-
-                    // 2. Subject filter from nav or teacher taught subjects scoping
-                    if (subjectFilter != null) {
-                        filtered = filtered.filter { a ->
-                            com.schoolos.android.core.designsystem.matchesSubjectFilter(a.subjectName, subjectFilter) ||
-                            (a.subjectName.isNullOrBlank() && com.schoolos.android.core.designsystem.matchesSubjectFilter(a.title, subjectFilter))
-                        }
-                    } else if (isTeacher && !isPrincipal && !teacherSubject.isNullOrBlank()) {
-                        filtered = filtered.filter { a ->
-                            com.schoolos.android.core.designsystem.matchesTeacherTaughtSubjects(a.subjectName ?: a.title, teacherSubject)
-                        }
-                    }
-
-                    // 3. Optional date filter
-                    dateFilter?.let { dFilter ->
-                        val targetDate = if (dFilter.equals("today", ignoreCase = true)) {
-                            java.time.LocalDate.now(java.time.ZoneId.of("Asia/Jakarta"))
-                        } else {
-                            try { java.time.LocalDate.parse(dFilter.trim().substringBefore(" ").substringBefore("T")) }
-                            catch (_: Exception) { java.time.LocalDate.now(java.time.ZoneId.of("Asia/Jakarta")) }
-                        }
-                        filtered = filtered.filter { a ->
-                            val aDate = extractAssignmentDate(a)
-                            aDate == null || !aDate.isAfter(targetDate)
-                        }
-                    }
-                    val grouped = groupAssignments(filtered)
-                    _state.value = _state.value.copy(
-                        isLoading = false,
-                        isRefreshing = false,
-                        active = grouped.active,
-                        dueSoon = grouped.dueSoon,
-                        completed = grouped.completed,
-                        scheduled = grouped.scheduled,
-                        subjectFilter = subjectFilter,
-                        classFilter = classFilter,
-                        dateFilter = dateFilter,
-                    )
+                    rawAssignments = assignments
+                    applyFiltersAndUpdateState()
                 }
                 .onFailure { e ->
                     hasLoadedInitialData = true
@@ -156,6 +114,91 @@ class AssignmentListViewModel @Inject constructor(
                     )
                 }
         }
+    }
+
+    fun onSearchQueryChanged(query: String) {
+        _state.value = _state.value.copy(searchQuery = query)
+        applyFiltersAndUpdateState()
+    }
+
+    fun onSubjectChipSelected(subject: String?) {
+        _state.value = _state.value.copy(selectedSubjectChip = subject)
+        applyFiltersAndUpdateState()
+    }
+
+    private fun applyFiltersAndUpdateState() {
+        var filtered = rawAssignments
+
+        // 1. Strict class scoping for students (prevents cross-class leakage) or explicit class filter
+        val effectiveClass = classFilter ?: studentEnrolledClass
+        if (effectiveClass != null) {
+            filtered = filtered.filter { a ->
+                com.schoolos.android.core.designsystem.matchesClassFilter(a.className, effectiveClass) ||
+                (a.className.isNullOrBlank() && com.schoolos.android.core.designsystem.matchesClassFilter(a.title, effectiveClass))
+            }
+        }
+
+        // 2. Subject filter from nav or teacher taught subjects scoping
+        if (subjectFilter != null) {
+            filtered = filtered.filter { a ->
+                com.schoolos.android.core.designsystem.matchesSubjectFilter(a.subjectName, subjectFilter) ||
+                (a.subjectName.isNullOrBlank() && com.schoolos.android.core.designsystem.matchesSubjectFilter(a.title, subjectFilter))
+            }
+        } else if (isTeacher && !isPrincipal && !teacherSubject.isNullOrBlank()) {
+            filtered = filtered.filter { a ->
+                com.schoolos.android.core.designsystem.matchesTeacherTaughtSubjects(a.subjectName ?: a.title, teacherSubject)
+            }
+        }
+
+        // 3. Optional date filter
+        dateFilter?.let { dFilter ->
+            val targetDate = if (dFilter.equals("today", ignoreCase = true)) {
+                java.time.LocalDate.now(java.time.ZoneId.of("Asia/Jakarta"))
+            } else {
+                try { java.time.LocalDate.parse(dFilter.trim().substringBefore(" ").substringBefore("T")) }
+                catch (_: Exception) { java.time.LocalDate.now(java.time.ZoneId.of("Asia/Jakarta")) }
+            }
+            filtered = filtered.filter { a ->
+                val aDate = extractAssignmentDate(a)
+                aDate == null || !aDate.isAfter(targetDate)
+            }
+        }
+
+        val subjectsList = filtered
+            .mapNotNull { it.subjectName?.trim()?.takeIf { s -> s.isNotEmpty() } }
+            .distinct()
+            .sorted()
+
+        val activeSubjectChip = _state.value.selectedSubjectChip
+        if (!activeSubjectChip.isNullOrBlank()) {
+            filtered = filtered.filter {
+                it.subjectName?.equals(activeSubjectChip, ignoreCase = true) == true
+            }
+        }
+
+        val query = _state.value.searchQuery.trim()
+        if (query.isNotEmpty()) {
+            filtered = filtered.filter { a ->
+                a.title.contains(query, ignoreCase = true) ||
+                    (a.subjectName?.contains(query, ignoreCase = true) == true) ||
+                    (a.className?.contains(query, ignoreCase = true) == true) ||
+                    (a.teacherName?.contains(query, ignoreCase = true) == true)
+            }
+        }
+
+        val grouped = groupAssignments(filtered)
+        _state.value = _state.value.copy(
+            isLoading = false,
+            isRefreshing = false,
+            active = grouped.active,
+            dueSoon = grouped.dueSoon,
+            completed = grouped.completed,
+            scheduled = grouped.scheduled,
+            subjectFilter = subjectFilter,
+            classFilter = classFilter,
+            dateFilter = dateFilter,
+            availableSubjects = subjectsList,
+        )
     }
 
     fun clearDateFilter() {

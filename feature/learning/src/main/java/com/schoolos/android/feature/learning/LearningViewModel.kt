@@ -52,6 +52,8 @@ data class LearningUiState(
     val subjectFilter: String? = null,
     val classFilter: String? = null,
     val dateFilter: String? = null,
+    val selectedSubjectChip: String? = null,
+    val availableSubjects: List<String> = emptyList(),
     val bookPdfCount: Int = 0,
     val videoCount: Int = 0,
     val infographicCount: Int = 0,
@@ -228,6 +230,11 @@ class LearningViewModel @Inject constructor(
     fun onCategorySelected(category: String) {
         _state.value = _state.value.copy(selectedCategory = category)
         filterMaterials(_state.value.searchQuery, category)
+    }
+
+    fun onSubjectChipSelected(subject: String?) {
+        _state.value = _state.value.copy(selectedSubjectChip = subject)
+        filterMaterials(_state.value.searchQuery, _state.value.selectedCategory)
     }
 
     fun loadMaterialCompletions(materialId: String) {
@@ -433,6 +440,18 @@ class LearningViewModel @Inject constructor(
             }
         }
 
+        val subjectsList = filtered
+            .mapNotNull { it.subject.trim().takeIf { s -> s.isNotEmpty() } }
+            .distinct()
+            .sorted()
+
+        val activeSubjectChip = _state.value.selectedSubjectChip
+        if (!activeSubjectChip.isNullOrBlank()) {
+            filtered = filtered.filter {
+                it.subject.equals(activeSubjectChip, ignoreCase = true)
+            }
+        }
+
         if (query.isNotBlank()) {
             filtered = filtered.filter {
                 it.title.contains(query, ignoreCase = true) ||
@@ -456,10 +475,11 @@ class LearningViewModel @Inject constructor(
             }
         }
 
-        // Base scoped pool for count statistics (scoped by active subject/class/date filters)
-        val scopedBase = if (subjectFilter != null || classFilter != null || dateFilter != null) {
+        // Base scoped pool for count statistics (scoped by active subject/class/date filters + chosen mapel chip)
+        val scopedBase = if (subjectFilter != null || classFilter != null || dateFilter != null || !activeSubjectChip.isNullOrBlank()) {
             roleScopedMaterials.filter { item ->
                 (subjectFilter == null || com.schoolos.android.core.designsystem.matchesSubjectFilter(item.subject, subjectFilter)) &&
+                (activeSubjectChip.isNullOrBlank() || item.subject.equals(activeSubjectChip, ignoreCase = true)) &&
                 (classFilter == null || com.schoolos.android.core.designsystem.matchesClassFilter(item.className, classFilter) ||
                     (item.className.isNullOrBlank() && com.schoolos.android.core.designsystem.matchesClassFilter(item.title, classFilter))) &&
                 (dateFilter == null || run {
@@ -499,6 +519,7 @@ class LearningViewModel @Inject constructor(
             subjectFilter = subjectFilter,
             classFilter = classFilter,
             dateFilter = dateFilter,
+            availableSubjects = subjectsList,
         )
     }
 

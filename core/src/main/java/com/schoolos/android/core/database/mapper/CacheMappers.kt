@@ -24,6 +24,7 @@ fun Assignment.toEntity() = AssignmentEntity(
     subjectName = subjectName,
     teacherName = teacherName,
     releaseAt = releaseAt,
+    thumbnailUrl = thumbnailUrl,
     hasGameQuestions = hasGameQuestions,
 )
 
@@ -44,6 +45,7 @@ fun AssignmentEntity.toDomain() = Assignment(
     subjectName = subjectName,
     teacherName = teacherName,
     releaseAt = releaseAt,
+    thumbnailUrl = thumbnailUrl,
     hasGameQuestions = hasGameQuestions,
 )
 

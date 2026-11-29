@@ -117,6 +117,7 @@ data class HomeUiState(
     val gtkSupervisionOverview: GtkSupervisionOverview? = null,
     val userIdentifier: String = "",
     val studentAssignments: List<Assignment> = emptyList(),
+    val studentMaterials: List<com.schoolos.android.domain.model.LearningMaterial> = emptyList(),
     val studyTracker: com.schoolos.android.domain.model.StudyTracker? = null,
     val streakDays: Int = 5,
     val isExecutingDecision: Boolean = false,
@@ -500,250 +501,275 @@ class HomeViewModel @Inject constructor(
             _state.update { it.copy(unreadCount = count) }
         }
 
-        // 3. Role-specific real-time metrics
+        // 3. Role-specific real-time metrics (run concurrently for fast first-paint & thumbnails)
         if (isStudent) {
-            // Live Grades & Academic Performance
-            gradeRepository.getGradebook().onSuccess { entries ->
-                val validScores = entries.mapNotNull { it.rawScore ?: it.weightedScore }
-                val trendPoints = validScores.map { it.toFloat() }
-                val avg = if (validScores.isNotEmpty()) validScores.average() else 0.0
-                val avgStr = if (validScores.isNotEmpty()) String.format(Locale.US, "%.1f", avg) else "-"
-                val statusStr = if (validScores.isNotEmpty()) {
-                    "${validScores.size} Capaian Modul Terdata"
-                } else {
-                    "Belum ada data capaian modul"
-                }
-
-                val subjectMap = academicRepository.getSubjects().getOrDefault(emptyList()).associate { it.id to it.name }
-                val subjectIds = entries.map { it.subjectId }.distinct()
-                val summaries = subjectIds.mapNotNull { id ->
-                    val realName = subjectMap[id] ?: return@mapNotNull null
-                    entries.toSubjectSummary(id, realName)
-                }.sortedByDescending { summary -> summary.finalScore }
-
-                _state.update { current ->
-                    current.copy(
-                        gradeAverage = avgStr,
-                        gradeStatus = statusStr,
-                        gradeTrendPoints = trendPoints,
-                        topGradeSubjects = summaries,
-                    )
-                }
-            }
-
-            // Live Learning Progress
-            progressRepository.getProgress("").onSuccess { progress ->
-                val pct = (progress.overallProgress / 100.0).toFloat().coerceIn(0f, 1f)
-                _state.update { current ->
-                    current.copy(
-                        studentProgress = progress,
-                        progressPercentage = pct,
-                    )
-                }
-            }
-
-            // Real-time Weekly Daily Activity (Senin s/d Sabtu)
-            progressRepository.getWeeklyActivity().onSuccess { weekly ->
-                _state.update { it.copy(weeklyActivity = weekly) }
-            }.onFailure { err ->
-                timber.log.Timber.w(err, "Failed to load student weekly activity")
-            }
-
-            // Single Source of Truth: Pusat Belajar & Status Tugas
-            progressRepository.getStudyTracker().onSuccess { tracker ->
-                _state.update { it.copy(studyTracker = tracker) }
-            }.onFailure { err ->
-                timber.log.Timber.w(err, "Failed to load student study tracker")
-            }
-
             val studentEnrolledClass = (currentAuth.className ?: auth.className)?.trim()?.takeIf { it.isNotBlank() && !it.equals("ALL", ignoreCase = true) }
-
-            assignmentRepository.getAssignments(classId = "").onSuccess { assignments ->
-                val scopedAssignments = if (studentEnrolledClass != null) {
-                    assignments.filter { a ->
-                        com.schoolos.android.core.designsystem.matchesClassFilter(a.className, studentEnrolledClass) ||
-                        (a.className.isNullOrBlank() && com.schoolos.android.core.designsystem.matchesClassFilter(a.title, studentEnrolledClass))
-                    }
-                } else assignments
-                val activePendingCount = scopedAssignments.count { a ->
-                    val isCompleted = a.status.equals("submitted", ignoreCase = true) || a.status.equals("graded", ignoreCase = true)
-                    !isCompleted && !isAssignmentPastDue(a.dueAt)
-                }
-                _state.update { it.copy(assignmentsCount = activePendingCount.toString(), studentAssignments = scopedAssignments) }
-            }
-
-            quizRepository.getQuizzes(classId = "").onSuccess { quizzes ->
-                val openExams = quizzes.filter { q ->
-                    val classMatch = studentEnrolledClass == null ||
-                        com.schoolos.android.core.designsystem.matchesClassFilter(q.className, studentEnrolledClass) ||
-                        (q.className.isNullOrBlank() && com.schoolos.android.core.designsystem.matchesClassFilter(q.title, studentEnrolledClass))
-                    classMatch && q.isCurrentlyOpenForExam
-                }
-                val prioritizedExam = openExams.firstOrNull {
-                    it.studentAttemptStatus.equals("in_progress", ignoreCase = true)
-                } ?: openExams.firstOrNull {
-                    it.examMode == "PROCTORED_CBT" || it.requiresToken
-                } ?: openExams.firstOrNull()
-
-                _state.update { current ->
-                    current.copy(
-                        activeStartedQuizId = prioritizedExam?.id,
-                        activeStartedQuizTitle = prioritizedExam?.title,
-                        activeStartedQuizIsResume = prioritizedExam?.studentAttemptStatus.equals("in_progress", ignoreCase = true),
-                    )
-                }
-            }
-
-            achievementRepository.getAchievements().onSuccess { achievements ->
-                val earned = achievements.filter { !it.earnedAt.isNullOrBlank() }
-                val badges = earned.size
-                _state.update { current ->
-                    current.copy(
-                        badgeCount = badges.toString(),
-                    )
-                }
-            }
-
-            gamificationRepository.getGamificationStatus().onSuccess { gamification ->
-                _state.update { current ->
-                    current.copy(
-                        xpCount = gamification.totalXp.toString(),
-                        streakDays = gamification.streakDays,
-                    )
-                }
-            }
-
-            // 4. Reading History & SIBI Book Recommendations (Kemendikdasmen)
             val studentId = auth.userId ?: ""
-            val localHistory = readingHistoryManager.getReadingHistory(studentId).filter { !it.isCompleted }
 
-            // Check assigned school learning materials for in-progress assigned books
-            val assignedMaterialsResult = learningMaterialRepository.getMaterials()
-            val scopedMaterials = assignedMaterialsResult.getOrNull()?.let { list ->
-                if (studentEnrolledClass != null) {
-                    list.filter { m ->
-                        com.schoolos.android.core.designsystem.matchesClassFilter(m.className, studentEnrolledClass) ||
-                        (m.className.isNullOrBlank() && com.schoolos.android.core.designsystem.matchesClassFilter(m.title, studentEnrolledClass))
-                    }
-                } else list
-            } ?: emptyList()
-            _state.update { it.copy(teacherMaterialsCount = scopedMaterials.size.toString()) }
-            val assignedBookItems = assignedMaterialsResult.getOrNull()?.filter { mat ->
-                (mat.startPage != null || mat.materialType == MaterialType.DOCUMENT) && !mat.isCompleted
-            }?.map { mat ->
-                BookReadingItem(
-                    id = mat.id,
-                    title = mat.title,
-                    author = mat.teacherName?.takeIf { it.isNotBlank() && !it.equals("Guru Pengampu", ignoreCase = true) } ?: "Guru Mata Pelajaran",
-                    publisher = "Materi Sekolah",
-                    subjectName = mat.subject,
-                    gradeLevelName = mat.className,
-                    coverUrl = mat.thumbnailUrl,
-                    fileUrl = mat.mediaUrl,
-                    currentPage = mat.startPage ?: 1,
-                    totalPages = mat.endPage ?: 50,
-                    startPage = mat.startPage,
-                    endPage = mat.endPage,
-                    isCompleted = mat.isCompleted,
-                    materialId = mat.id,
-                )
-            } ?: emptyList()
-
-            // Merge local reading history with active assigned reading materials
-            val combinedHistory = (localHistory + assignedBookItems.filter { assigned ->
-                localHistory.none { it.id == assigned.id || (assigned.fileUrl != null && it.fileUrl == assigned.fileUrl) }
-            }).sortedByDescending { it.lastReadAt ?: "" }
-
-            if (combinedHistory.isNotEmpty()) {
-                _state.update { it.copy(activeReadingHistory = combinedHistory, recommendedSibiBook = null) }
-
-                // Real-time synchronization of active reading sessions with Weekly Learning Activities
-                val currentWeekly = _state.value.weeklyActivity
-                if (currentWeekly != null) {
-                    val updatedDays = currentWeekly.days.map { day ->
-                        val matchingReadings = combinedHistory.filter { item ->
-                            val itemDate = item.lastReadAt?.take(10)
-                            itemDate == day.date && day.activities.none { act -> act.title == item.title }
+            coroutineScope {
+                launch {
+                    gradeRepository.getGradebook().onSuccess { entries ->
+                        val validScores = entries.mapNotNull { it.rawScore ?: it.weightedScore }
+                        val trendPoints = validScores.map { it.toFloat() }
+                        val avg = if (validScores.isNotEmpty()) validScores.average() else 0.0
+                        val avgStr = if (validScores.isNotEmpty()) String.format(Locale.US, "%.1f", avg) else "-"
+                        val statusStr = if (validScores.isNotEmpty()) {
+                            "${validScores.size} Capaian Modul Terdata"
+                        } else {
+                            "Belum ada data capaian modul"
                         }
-                        if (matchingReadings.isNotEmpty()) {
-                            val newActs = day.activities.toMutableList()
-                            matchingReadings.forEach { r ->
-                                newActs.add(
-                                    com.schoolos.android.domain.model.DailyActivityItem(
-                                        id = r.id,
-                                        title = r.title,
-                                        category = "MATERIAL",
-                                        categoryLabel = "Materi Belajar",
-                                        subType = "Modul PDF",
-                                        subjectName = r.subjectName ?: "Pembelajaran",
-                                        time = r.lastReadAt?.substringAfter('T')?.take(5) ?: "Hari ini"
+
+                        val subjectMap = academicRepository.getSubjects().getOrDefault(emptyList()).associate { it.id to it.name }
+                        val subjectIds = entries.map { it.subjectId }.distinct()
+                        val summaries = subjectIds.mapNotNull { id ->
+                            val realName = subjectMap[id] ?: return@mapNotNull null
+                            entries.toSubjectSummary(id, realName)
+                        }.sortedByDescending { summary -> summary.finalScore }
+
+                        _state.update { current ->
+                            current.copy(
+                                gradeAverage = avgStr,
+                                gradeStatus = statusStr,
+                                gradeTrendPoints = trendPoints,
+                                topGradeSubjects = summaries,
+                            )
+                        }
+                    }
+                }
+
+                launch {
+                    progressRepository.getProgress("").onSuccess { progress ->
+                        val pct = (progress.overallProgress / 100.0).toFloat().coerceIn(0f, 1f)
+                        _state.update { current ->
+                            current.copy(
+                                studentProgress = progress,
+                                progressPercentage = pct,
+                            )
+                        }
+                    }
+                }
+
+                launch {
+                    progressRepository.getWeeklyActivity().onSuccess { weekly ->
+                        _state.update { it.copy(weeklyActivity = weekly) }
+                    }.onFailure { err ->
+                        timber.log.Timber.w(err, "Failed to load student weekly activity")
+                    }
+                }
+
+                launch {
+                    progressRepository.getStudyTracker().onSuccess { tracker ->
+                        _state.update { it.copy(studyTracker = tracker) }
+                    }.onFailure { err ->
+                        timber.log.Timber.w(err, "Failed to load student study tracker")
+                    }
+                }
+
+                launch {
+                    assignmentRepository.getAssignments(classId = "").onSuccess { assignments ->
+                        val scopedAssignments = if (studentEnrolledClass != null) {
+                            assignments.filter { a ->
+                                com.schoolos.android.core.designsystem.matchesClassFilter(a.className, studentEnrolledClass) ||
+                                (a.className.isNullOrBlank() && com.schoolos.android.core.designsystem.matchesClassFilter(a.title, studentEnrolledClass))
+                            }
+                        } else assignments
+                        val activePendingCount = scopedAssignments.count { a ->
+                            val isCompleted = a.status.equals("submitted", ignoreCase = true) || a.status.equals("graded", ignoreCase = true)
+                            !isCompleted && !isAssignmentPastDue(a.dueAt)
+                        }
+                        _state.update { it.copy(assignmentsCount = activePendingCount.toString(), studentAssignments = scopedAssignments) }
+                    }
+                }
+
+                launch {
+                    quizRepository.getQuizzes(classId = "").onSuccess { quizzes ->
+                        val openExams = quizzes.filter { q ->
+                            val classMatch = studentEnrolledClass == null ||
+                                com.schoolos.android.core.designsystem.matchesClassFilter(q.className, studentEnrolledClass) ||
+                                (q.className.isNullOrBlank() && com.schoolos.android.core.designsystem.matchesClassFilter(q.title, studentEnrolledClass))
+                            classMatch && q.isCurrentlyOpenForExam
+                        }
+                        val prioritizedExam = openExams.firstOrNull {
+                            it.studentAttemptStatus.equals("in_progress", ignoreCase = true)
+                        } ?: openExams.firstOrNull {
+                            it.examMode == "PROCTORED_CBT" || it.requiresToken
+                        } ?: openExams.firstOrNull()
+
+                        _state.update { current ->
+                            current.copy(
+                                activeStartedQuizId = prioritizedExam?.id,
+                                activeStartedQuizTitle = prioritizedExam?.title,
+                                activeStartedQuizIsResume = prioritizedExam?.studentAttemptStatus.equals("in_progress", ignoreCase = true),
+                            )
+                        }
+                    }
+                }
+
+                launch {
+                    achievementRepository.getAchievements().onSuccess { achievements ->
+                        val earned = achievements.filter { !it.earnedAt.isNullOrBlank() }
+                        _state.update { current -> current.copy(badgeCount = earned.size.toString()) }
+                    }
+                }
+
+                launch {
+                    gamificationRepository.getGamificationStatus().onSuccess { gamification ->
+                        _state.update { current ->
+                            current.copy(
+                                xpCount = gamification.totalXp.toString(),
+                                streakDays = gamification.streakDays,
+                            )
+                        }
+                    }
+                }
+
+                launch {
+                    // Reading History, Materials (with thumbnails) & SIBI Book Recommendations
+                    val localHistory = readingHistoryManager.getReadingHistory(studentId).filter { !it.isCompleted }
+                    val assignedMaterialsResult = learningMaterialRepository.getMaterials()
+                    val scopedMaterials = assignedMaterialsResult.getOrNull()?.let { list ->
+                        if (studentEnrolledClass != null) {
+                            list.filter { m ->
+                                com.schoolos.android.core.designsystem.matchesClassFilter(m.className, studentEnrolledClass) ||
+                                (m.className.isNullOrBlank() && com.schoolos.android.core.designsystem.matchesClassFilter(m.title, studentEnrolledClass))
+                            }
+                        } else list
+                    } ?: emptyList()
+                    _state.update {
+                        it.copy(
+                            teacherMaterialsCount = scopedMaterials.size.toString(),
+                            studentMaterials = scopedMaterials,
+                        )
+                    }
+                    val allServerMaterials = assignedMaterialsResult.getOrNull().orEmpty()
+                    val materialById = allServerMaterials.associateBy { it.id }
+                    val materialByTitleWithThumb = allServerMaterials
+                        .filter { !it.thumbnailUrl.isNullOrBlank() }
+                        .associateBy { it.title.trim().lowercase() }
+                    val enrichedLocalHistory = localHistory.map { item ->
+                        if (!item.coverUrl.isNullOrBlank()) {
+                            item
+                        } else {
+                            val matchedMat = materialById[item.materialId ?: item.id]
+                                ?: materialById[item.id]
+                                ?: materialByTitleWithThumb[item.title.trim().lowercase()]
+                            if (matchedMat?.thumbnailUrl != null) item.copy(coverUrl = matchedMat.thumbnailUrl) else item
+                        }
+                    }
+                    val assignedBookItems = assignedMaterialsResult.getOrNull()?.filter { mat ->
+                        (mat.startPage != null || mat.materialType == MaterialType.DOCUMENT || mat.materialType == MaterialType.ARTICLE) && !mat.isCompleted
+                    }?.map { mat ->
+                        BookReadingItem(
+                            id = mat.id,
+                            title = mat.title,
+                            author = mat.teacherName?.takeIf { it.isNotBlank() && !it.equals("Guru Pengampu", ignoreCase = true) } ?: "Guru Mata Pelajaran",
+                            publisher = if (mat.startPage != null) "Materi Sekolah" else "Artikel Naskah",
+                            subjectName = mat.subject,
+                            gradeLevelName = mat.className,
+                            coverUrl = mat.thumbnailUrl,
+                            fileUrl = mat.mediaUrl,
+                            currentPage = mat.startPage ?: 1,
+                            totalPages = mat.endPage ?: 50,
+                            startPage = mat.startPage,
+                            endPage = mat.endPage,
+                            isCompleted = mat.isCompleted,
+                            materialId = mat.id,
+                        )
+                    } ?: emptyList()
+
+                    val combinedHistory = (enrichedLocalHistory + assignedBookItems.filter { assigned ->
+                        enrichedLocalHistory.none { it.id == assigned.id || (assigned.fileUrl != null && it.fileUrl == assigned.fileUrl) }
+                    }).sortedByDescending { it.lastReadAt ?: "" }
+
+                    if (combinedHistory.isNotEmpty()) {
+                        _state.update { it.copy(activeReadingHistory = combinedHistory, recommendedSibiBook = null) }
+
+                        val currentWeekly = _state.value.weeklyActivity
+                        if (currentWeekly != null) {
+                            val updatedDays = currentWeekly.days.map { day ->
+                                val matchingReadings = combinedHistory.filter { item ->
+                                    val itemDate = item.lastReadAt?.take(10)
+                                    itemDate == day.date && day.activities.none { act -> act.title == item.title }
+                                }
+                                if (matchingReadings.isNotEmpty()) {
+                                    val newActs = day.activities.toMutableList()
+                                    matchingReadings.forEach { r ->
+                                        newActs.add(
+                                            com.schoolos.android.domain.model.DailyActivityItem(
+                                                id = r.id,
+                                                title = r.title,
+                                                category = "MATERIAL",
+                                                categoryLabel = "Materi Belajar",
+                                                subType = "Modul PDF",
+                                                subjectName = r.subjectName ?: "Pembelajaran",
+                                                time = r.lastReadAt?.substringAfter('T')?.take(5) ?: "Hari ini"
+                                            )
+                                        )
+                                    }
+                                    day.copy(
+                                        materialsCount = day.materialsCount + matchingReadings.size,
+                                        totalCount = day.totalCount + matchingReadings.size,
+                                        activities = newActs
+                                    )
+                                } else {
+                                    day
+                                }
+                            }
+                            val totalAct = updatedDays.sumOf { it.totalCount }
+                            val totalMat = updatedDays.sumOf { it.materialsCount }
+                            val peak = updatedDays.maxByOrNull { it.totalCount }
+                            _state.update {
+                                it.copy(
+                                    weeklyActivity = currentWeekly.copy(
+                                        days = updatedDays,
+                                        totalActivities = totalAct,
+                                        totalMaterials = totalMat,
+                                        peakDay = peak?.dayName ?: currentWeekly.peakDay,
+                                        peakCount = peak?.totalCount ?: currentWeekly.peakCount,
+                                        activeDaysCount = updatedDays.count { d -> d.totalCount > 0 }
                                     )
                                 )
                             }
-                            day.copy(
-                                materialsCount = day.materialsCount + matchingReadings.size,
-                                totalCount = day.totalCount + matchingReadings.size,
-                                activities = newActs
-                            )
-                        } else {
-                            day
+                        }
+                    } else {
+                        val studentClassName = (currentAuth.className ?: auth.className ?: "").lowercase()
+                        val studentClassNum = Regex("\\d+").find(studentClassName)?.value?.toIntOrNull()
+
+                        learningMaterialRepository.getLibraryBooks(recommendations = true).onSuccess { books ->
+                            val gradeMatchedBooks = books.filter { book ->
+                                val t = book.title.lowercase()
+                                val isNotTeacherGuide = !t.contains("panduan guru") && !t.contains("buku guru")
+                                if (!isNotTeacherGuide) return@filter false
+
+                                if (studentClassNum != null) {
+                                    book.classLevel == studentClassNum ||
+                                    book.gradeLevelName?.contains(studentClassNum.toString()) == true ||
+                                    t.contains("kelas $studentClassNum") ||
+                                    (studentClassNum == 5 && (t.contains("kelas v") || t.contains("kelas 5"))) ||
+                                    (studentClassNum == 4 && (t.contains("kelas iv") || t.contains("kelas 4"))) ||
+                                    (studentClassNum == 6 && (t.contains("kelas vi") || t.contains("kelas 6"))) ||
+                                    (studentClassNum == 7 && (t.contains("kelas vii") || t.contains("kelas 7"))) ||
+                                    (studentClassNum == 8 && (t.contains("kelas viii") || t.contains("kelas 8"))) ||
+                                    (studentClassNum == 9 && (t.contains("kelas ix") || t.contains("kelas 9"))) ||
+                                    (studentClassNum == 10 && (t.contains("kelas x") || t.contains("kelas 10"))) ||
+                                    (studentClassNum == 11 && (t.contains("kelas xi") || t.contains("kelas 11"))) ||
+                                    (studentClassNum == 12 && (t.contains("kelas xii") || t.contains("kelas 12")))
+                                } else true
+                            }
+
+                            val candidateBooks = if (gradeMatchedBooks.isNotEmpty()) gradeMatchedBooks else books.filter {
+                                val t = it.title.lowercase()
+                                !t.contains("panduan guru") && !t.contains("buku guru")
+                            }
+
+                            val recommended = candidateBooks.firstOrNull { book ->
+                                val t = book.title.lowercase()
+                                t.contains("koding") || t.contains("informatika") || t.contains("bahasa") || t.contains("matematika") || t.contains("ilmu pengetahuan") || t.contains("pancasila")
+                            } ?: candidateBooks.firstOrNull() ?: books.firstOrNull()
+
+                            _state.update { it.copy(activeReadingHistory = emptyList(), recommendedSibiBook = recommended) }
                         }
                     }
-                    val totalAct = updatedDays.sumOf { it.totalCount }
-                    val totalMat = updatedDays.sumOf { it.materialsCount }
-                    val peak = updatedDays.maxByOrNull { it.totalCount }
-                    _state.update {
-                        it.copy(
-                            weeklyActivity = currentWeekly.copy(
-                                days = updatedDays,
-                                totalActivities = totalAct,
-                                totalMaterials = totalMat,
-                                peakDay = peak?.dayName ?: currentWeekly.peakDay,
-                                peakCount = peak?.totalCount ?: currentWeekly.peakCount,
-                                activeDaysCount = updatedDays.count { d -> d.totalCount > 0 }
-                            )
-                        )
-                    }
-                }
-            } else {
-                // If student has NO reading history, fetch integrated SIBI Kemendikdasmen books scoped to student's rombel
-                val studentClassName = (currentAuth.className ?: auth.className ?: "").lowercase()
-                val studentClassNum = Regex("\\d+").find(studentClassName)?.value?.toIntOrNull()
-
-                learningMaterialRepository.getLibraryBooks(recommendations = true).onSuccess { books ->
-                    // 1. Strictly match student's enrolled rombel/grade level
-                    val gradeMatchedBooks = books.filter { book ->
-                        val t = book.title.lowercase()
-                        val isNotTeacherGuide = !t.contains("panduan guru") && !t.contains("buku guru")
-                        if (!isNotTeacherGuide) return@filter false
-
-                        if (studentClassNum != null) {
-                            book.classLevel == studentClassNum ||
-                            book.gradeLevelName?.contains(studentClassNum.toString()) == true ||
-                            t.contains("kelas $studentClassNum") ||
-                            (studentClassNum == 5 && (t.contains("kelas v") || t.contains("kelas 5"))) ||
-                            (studentClassNum == 4 && (t.contains("kelas iv") || t.contains("kelas 4"))) ||
-                            (studentClassNum == 6 && (t.contains("kelas vi") || t.contains("kelas 6"))) ||
-                            (studentClassNum == 7 && (t.contains("kelas vii") || t.contains("kelas 7"))) ||
-                            (studentClassNum == 8 && (t.contains("kelas viii") || t.contains("kelas 8"))) ||
-                            (studentClassNum == 9 && (t.contains("kelas ix") || t.contains("kelas 9"))) ||
-                            (studentClassNum == 10 && (t.contains("kelas x") || t.contains("kelas 10"))) ||
-                            (studentClassNum == 11 && (t.contains("kelas xi") || t.contains("kelas 11"))) ||
-                            (studentClassNum == 12 && (t.contains("kelas xii") || t.contains("kelas 12")))
-                        } else true
-                    }
-
-                    val candidateBooks = if (gradeMatchedBooks.isNotEmpty()) gradeMatchedBooks else books.filter {
-                        val t = it.title.lowercase()
-                        !t.contains("panduan guru") && !t.contains("buku guru")
-                    }
-
-                    val recommended = candidateBooks.firstOrNull { book ->
-                        val t = book.title.lowercase()
-                        t.contains("koding") || t.contains("informatika") || t.contains("bahasa") || t.contains("matematika") || t.contains("ilmu pengetahuan") || t.contains("pancasila")
-                    } ?: candidateBooks.firstOrNull() ?: books.firstOrNull()
-
-                    _state.update { it.copy(activeReadingHistory = emptyList(), recommendedSibiBook = recommended) }
                 }
             }
         } else if (isPrincipal) {

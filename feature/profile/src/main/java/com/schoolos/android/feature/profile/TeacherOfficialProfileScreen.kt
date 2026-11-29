@@ -47,7 +47,7 @@ fun TeacherOfficialProfileScreen(
     }
 
     val isDark = LocalIsDarkTheme.current
-    val screenBg = if (isDark) Color(0xFF09090B) else Color(0xFFF8FAFC)
+    val screenBg = CosmicBlack
     val cardBg = if (isDark) Color(0xFF111113) else Color.White
     val cardBorder = if (isDark) Color(0xFF1F1F23) else Color(0xFFE2E8F0)
     val innerCardBg = if (isDark) Color(0xFF161618) else Color(0xFFF8FAFC)
@@ -86,29 +86,9 @@ fun TeacherOfficialProfileScreen(
     ) { innerPadding ->
         when {
             isLoading && biodata == null -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        CircularProgressIndicator(
-                            color = TeacherNeon,
-                            modifier = Modifier.size(40.dp),
-                            strokeWidth = 3.dp
-                        )
-                        Text(
-                            text = "Memuat data GTK dari server...",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
+                ProfileShimmerSkeleton(
+                    modifier = Modifier.padding(innerPadding)
+                )
             }
             errorMessage != null && biodata == null -> {
                 Box(
@@ -303,7 +283,7 @@ private fun TeacherOfficialHeroCard(
     val teacherNeon = if (isDark) Color(0xFF10B981) else Color(0xFF059669)
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cardBg,
         border = BorderStroke(1.dp, cardBorder),
         modifier = Modifier.fillMaxWidth()
@@ -388,7 +368,7 @@ private fun GtkSectionCard(
     val innerCardBorder = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cardBg,
         border = BorderStroke(1.dp, cardBorder),
         modifier = Modifier.fillMaxWidth()

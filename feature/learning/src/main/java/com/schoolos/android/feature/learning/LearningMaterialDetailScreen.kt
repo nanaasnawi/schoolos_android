@@ -1849,6 +1849,7 @@ private fun MaterialDetailShimmerSkeleton(
     val cardBg = if (isDark) CosmicNavy else Color.White
     val cardBorder = if (isDark) GlassBorder else Color(0xFFE2E8F0)
 
+    ShimmerScope {
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
@@ -1942,6 +1943,7 @@ private fun MaterialDetailShimmerSkeleton(
                 ShimmerBox(modifier = Modifier.fillMaxWidth(0.55f).height(11.dp), shape = RoundedCornerShape(4.dp))
             }
         }
+    }
     }
 }
 

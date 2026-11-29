@@ -71,6 +71,7 @@ import com.schoolos.android.core.designsystem.CosmicBlack
 import com.schoolos.android.core.designsystem.CosmicNavy
 import com.schoolos.android.core.designsystem.CosmicSurface2
 import com.schoolos.android.core.designsystem.ErrorState
+import com.schoolos.android.core.designsystem.ExecutiveHeroSurface
 import com.schoolos.android.core.designsystem.ExecutiveTopBar
 import com.schoolos.android.core.designsystem.GlassBorder
 import com.schoolos.android.core.designsystem.GlassBorder2
@@ -411,11 +412,10 @@ private fun StudentProgressHeroCard(progress: Progress) {
         if (isDark) NeonWarning else Color(0xFFB45309)
     }
 
-    Surface(
+    ExecutiveHeroSurface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = cardBg,
-        border = BorderStroke(0.5.dp, cardBorder)
+        accentColor = StudentNeon,
+        cornerRadius = 24.dp,
     ) {
         Row(
             modifier = Modifier
@@ -453,16 +453,16 @@ private fun StudentProgressHeroCard(progress: Progress) {
                 Spacer(Modifier.height(10.dp))
 
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = statusColor.copy(alpha = 0.12f),
-                    border = BorderStroke(0.5.dp, statusColor.copy(alpha = 0.35f))
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isDark) Color(0xFF1B1D24) else Color.White,
+                    border = BorderStroke(0.8.dp, if (isDark) statusColor.copy(alpha = 0.35f) else statusColor.copy(alpha = 0.25f))
                 ) {
                     Text(
                         text = "Status: $statusText",
                         color = statusColor,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                     )
                 }
             }
@@ -470,8 +470,8 @@ private fun StudentProgressHeroCard(progress: Progress) {
             Spacer(Modifier.width(14.dp))
 
             // Animated Circular Ring with Dual Gradient
-            val trackColor = innerCardBg
-            val neonBlue = NeonBlue
+            val trackColor = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
+            val neonBlue = StudentNeon
             val studentNeon = StudentNeon
             Box(
                 modifier = Modifier.size(90.dp),
@@ -565,14 +565,14 @@ private fun StudentBentoProgressTile(
         NeonSuccess -> if (isDark) NeonSuccess else Color(0xFF047857)
         NeonWarning -> if (isDark) NeonWarning else Color(0xFFB45309)
         NeonBlue -> if (isDark) NeonBlue else Color(0xFF1D4ED8)
-        else -> if (isDark) color else Color(0xFF4338CA)
+        else -> if (isDark) color else Color(0xFF1D4ED8)
     }
 
     Surface(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(18.dp))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cardBg,
         border = BorderStroke(0.5.dp, cardBorder)
     ) {
@@ -702,13 +702,13 @@ private fun StudentActionableInsightsCard(
 
     val errorColor = if (isDark) NeonError else Color(0xFFDC2626)
     val successColor = if (isDark) NeonSuccess else Color(0xFF047857)
-    val lessonColor = if (isDark) StudentNeon else Color(0xFF4338CA)
+    val lessonColor = StudentNeon
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cardBg,
-        border = BorderStroke(0.5.dp, cardBorder)
+        border = BorderStroke(1.dp, cardBorder)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -888,11 +888,12 @@ private fun ParentPerformanceBanner(progress: Progress, childName: String = "") 
         if (isDark) NeonWarning else Color(0xFFB45309)
     }
 
-    Surface(
+    ExecutiveHeroSurface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = cardBg,
-        border = BorderStroke(0.5.dp, cardBorder)
+        accentColor = statusColor,
+        lightGradientColors = listOf(Color(0xFFFFFFFF), Color(0xFFFFF1F2), Color(0xFFFFE4E6)),
+        lightBorderColor = Color(0xFFFECDD3),
+        cornerRadius = 24.dp,
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Row(
@@ -1002,11 +1003,11 @@ private fun CriticalMonitoringCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(18.dp))
             .clickable { onNavigateToAssignments?.invoke() },
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cardBg,
-        border = BorderStroke(0.5.dp, cardBorder)
+        border = BorderStroke(1.dp, cardBorder)
     ) {
         Row(
             modifier = Modifier

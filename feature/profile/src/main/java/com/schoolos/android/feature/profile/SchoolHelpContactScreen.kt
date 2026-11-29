@@ -39,7 +39,6 @@ import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -254,17 +253,20 @@ fun SchoolHelpContactScreen(
                     )
 
                     if (state.schoolContactLoading) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(90.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(24.dp),
-                                color = NeonBlue,
-                                strokeWidth = 2.dp,
-                            )
+                        ShimmerScope {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                repeat(3) {
+                                    ShimmerBox(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(88.dp),
+                                        shape = RoundedCornerShape(14.dp),
+                                    )
+                                }
+                            }
                         }
                     } else {
                         val hasPhone = !state.schoolPhone.isNullOrBlank()

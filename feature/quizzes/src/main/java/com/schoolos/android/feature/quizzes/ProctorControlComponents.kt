@@ -90,6 +90,8 @@ import com.schoolos.android.core.designsystem.NeonError
 import com.schoolos.android.core.designsystem.NeonSuccess
 import com.schoolos.android.core.designsystem.NeonWarning
 import com.schoolos.android.core.designsystem.QuestionPromptWithDiagram
+import com.schoolos.android.core.designsystem.ShimmerCard
+import com.schoolos.android.core.designsystem.ShimmerScope
 import com.schoolos.android.core.designsystem.TeacherNeon
 import com.schoolos.android.core.designsystem.TextSecondary
 import com.schoolos.android.core.designsystem.TextTertiary
@@ -1145,8 +1147,10 @@ fun QuestionPreviewListSection(
     val textSecondary = if (isDark) Color(0xFFA1A1AA) else Color(0xFF64748B)
 
     when {
-        isLoading -> Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(color = TeacherNeon)
+        isLoading -> ShimmerScope {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                repeat(3) { ShimmerCard() }
+            }
         }
         error != null -> Surface(shape = RoundedCornerShape(16.dp), color = cardBg, border = BorderStroke(1.dp, cardBorder)) {
             Column(modifier = Modifier.fillMaxWidth().padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {

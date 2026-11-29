@@ -48,6 +48,17 @@ class DynamicHostInterceptor(
     }
 }
 
+private fun isBackendRequestHost(requestHost: String, authManager: AuthManager): Boolean {
+    val defaultHost = BuildConfig.API_BASE_URL.toHttpUrlOrNull()?.host
+    if (!defaultHost.isNullOrBlank() && requestHost.equals(defaultHost, ignoreCase = true)) {
+        return true
+    }
+    val customHost = authManager.getCustomServerUrlSync()
+        ?.toHttpUrlOrNull()
+        ?.host
+    return !customHost.isNullOrBlank() && requestHost.equals(customHost, ignoreCase = true)
+}
+
 @Singleton
 class ApiClient @Inject constructor(
     private val authManager: AuthManager,
@@ -57,6 +68,35 @@ class ApiClient @Inject constructor(
         ignoreUnknownKeys = true
         coerceInputValues = true
         encodeDefaults = true
+    }
+
+    /**
+     * Dedicated HTTP client for Coil image loading.
+     * Applies dynamic host routing ONLY for first-party backend media (/uploads/...) and never
+     * leaks SchoolOS JWTs, tenant headers, or host overrides to third-party image CDNs such as
+     * YouTube `i.ytimg.com`.
+     */
+    val imageHttpClient: OkHttpClient by lazy {
+        val dynamicHost = DynamicHostInterceptor(authManager)
+        OkHttpClient.Builder()
+            .dns(ResilientDns())
+            .addInterceptor { chain ->
+                val req = chain.request()
+                if (isBackendRequestHost(req.url.host, authManager)) {
+                    dynamicHost.intercept(chain)
+                } else {
+                    chain.proceed(
+                        req.newBuilder()
+                            .header("User-Agent", "Mozilla/5.0 (Android) AkselerasiEdu")
+                            .build()
+                    )
+                }
+            }
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .build()
     }
 
     val httpClient: OkHttpClient by lazy {

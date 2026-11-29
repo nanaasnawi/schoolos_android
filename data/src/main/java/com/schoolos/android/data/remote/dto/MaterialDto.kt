@@ -23,6 +23,7 @@ data class MaterialDto(
     @SerialName("youtube_url") val youtubeUrl: String? = null,
     @SerialName("pdf_file_name") val pdfFileName: String? = null,
     @SerialName("image_preview_url") val imagePreviewUrl: String? = null,
+    @SerialName("thumbnail_url") val thumbnailUrl: String? = null,
     @SerialName("published_at") val publishedAt: String? = null,
     @SerialName("is_completed") val isCompleted: Boolean? = null,
     @SerialName("completed_count") val completedCount: Long? = null,
