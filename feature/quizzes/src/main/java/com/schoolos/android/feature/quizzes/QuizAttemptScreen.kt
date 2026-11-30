@@ -149,10 +149,13 @@ fun QuizAttemptScreen(
     val activity = remember(context) { context.findActivity() }
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    val isExamLocked = !state.isLoading && state.questions.isNotEmpty() && !state.submitSuccess
+    val isExamLocked = !state.isLoading &&
+        state.questions.isNotEmpty() &&
+        !state.submitSuccess &&
+        state.forcedTerminationNotice == null
     var hasShownStartToast by remember { mutableStateOf(false) }
     var examLockStartedAtMs by remember { mutableLongStateOf(0L) }
-    var leaveViolationCount by remember { mutableIntStateOf(0) }
+    val leaveViolationCount = state.leaveViolationsCount
     var showLeaveViolationDialog by remember { mutableStateOf(false) }
 
     val showBlockedExitToast = remember(context) {
@@ -208,34 +211,40 @@ fun QuizAttemptScreen(
     }
 
     // Detect & warn immediately if student switches away from or backgrounds the exam app
-    DisposableEffect(lifecycleOwner, isExamLocked, state.isSubmitting) {
+    DisposableEffect(lifecycleOwner, isExamLocked, state.isSubmitting, state.violationLimitLocked, state.leaveViolationsCount, state.maxViolations) {
         val observer = LifecycleEventObserver { _, event ->
             if (!isExamLocked) return@LifecycleEventObserver
             when (event) {
                 Lifecycle.Event.ON_STOP -> {
                     val elapsedSinceLock = System.currentTimeMillis() - examLockStartedAtMs
-                    if (!state.isSubmitting && elapsedSinceLock > 2500L) {
-                        leaveViolationCount += 1
+                    if (!state.isSubmitting && !state.violationLimitLocked && elapsedSinceLock > 2500L) {
+                        val nextPreview = state.leaveViolationsCount + 1
+                        viewModel.recordLocalLeaveViolation()
                         showLeaveViolationDialog = true
-                        viewModel.sendProctorEvent(
-                            "APP_BACKGROUND",
-                            "Siswa keluar / meminimalkan aplikasi Android (${leaveViolationCount}x)"
-                        )
-                        Toast.makeText(
-                            context,
-                            "PERINGATAN UJIAN ($leaveViolationCount x): Dilarang keluar dari aplikasi saat ujian berlangsung!",
-                            Toast.LENGTH_LONG
-                        ).show()
+                        val toastMsg = if (nextPreview >= state.maxViolations) {
+                            "BATAS PELANGGARAN (${nextPreview}/${state.maxViolations}): Ujian dikumpulkan otomatis!"
+                        } else if (nextPreview == state.maxViolations - 1) {
+                            "PERINGATAN TERAKHIR (${nextPreview}/${state.maxViolations}): 1 pelanggaran lagi ujian otomatis dikumpulkan!"
+                        } else {
+                            "PERINGATAN UJIAN (${nextPreview}/${state.maxViolations}): Dilarang keluar dari aplikasi saat ujian!"
+                        }
+                        Toast.makeText(context, toastMsg, Toast.LENGTH_LONG).show()
                     }
                 }
                 Lifecycle.Event.ON_RESUME -> {
-                    if (leaveViolationCount > 0) {
-                        Toast.makeText(
-                            context,
-                            "Dilarang meninggalkan layar ujian! Pelanggaran tercatat: ${leaveViolationCount}x.",
-                            Toast.LENGTH_LONG
-                        ).show()
-                        tryEngageExamLockTask(activity)
+                    if (state.leaveViolationsCount > 0) {
+                        val resumeMsg = if (state.leaveViolationsCount >= state.maxViolations) {
+                            "Batas pelanggaran tercapai (${state.leaveViolationsCount}/${state.maxViolations}). Jawaban sedang dikumpulkan."
+                        } else if (state.leaveViolationsCount == state.maxViolations - 1) {
+                            "PERINGATAN TERAKHIR (${state.leaveViolationsCount}/${state.maxViolations}): Tetap di layar ujian!"
+                        } else {
+                            "Dilarang meninggalkan layar ujian! Peringatan: ${state.leaveViolationsCount}/${state.maxViolations}."
+                        }
+                        Toast.makeText(context, resumeMsg, Toast.LENGTH_LONG).show()
+                        showLeaveViolationDialog = true
+                        if (!state.violationLimitLocked) {
+                            tryEngageExamLockTask(activity)
+                        }
                     }
                 }
                 else -> {}
@@ -270,18 +279,34 @@ fun QuizAttemptScreen(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(CosmicBlack),
+                    .background(CosmicBlack)
+                    .padding(24.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     Icon(
                         painter = painterResource(id = CoreR.drawable.ic_modern_quiz),
                         contentDescription = null,
-                        tint = textTertiary,
+                        tint = if (state.error != null) Color(0xFFEF4444) else textTertiary,
                         modifier = Modifier.size(48.dp)
                     )
-                    Spacer(Modifier.height(12.dp))
-                    Text("Tidak ada soal tersedia pada kuis ini", color = textSecondary, fontSize = 14.sp)
+                    Text(
+                        text = state.error ?: "Tidak ada soal tersedia pada kuis ini",
+                        color = if (state.error != null) textPrimary else textSecondary,
+                        fontSize = 14.sp,
+                        fontWeight = if (state.error != null) FontWeight.SemiBold else FontWeight.Normal,
+                        textAlign = TextAlign.Center,
+                    )
+                    Button(
+                        onClick = onBack,
+                        colors = ButtonDefaults.buttonColors(containerColor = studentAccent, contentColor = Color.White),
+                        shape = RoundedCornerShape(10.dp),
+                    ) {
+                        Text("Kembali", fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
@@ -774,32 +799,94 @@ fun QuizAttemptScreen(
         )
     }
 
-    if (showLeaveViolationDialog && isExamLocked) {
+    if (state.forcedTerminationNotice != null) {
         AlertDialog(
-            onDismissRequest = {
-                showLeaveViolationDialog = false
-                tryEngageExamLockTask(activity)
-            },
+            onDismissRequest = {},
             containerColor = cardBg,
             shape = RoundedCornerShape(22.dp),
             icon = {
                 Icon(
-                    imageVector = Icons.Default.Warning,
+                    imageVector = Icons.Default.Lock,
                     contentDescription = null,
-                    tint = Color(0xFFF59E0B),
+                    tint = Color(0xFFEF4444),
                     modifier = Modifier.size(32.dp)
                 )
             },
             title = {
                 Text(
-                    "Dilarang Keluar Aplikasi!",
-                    color = if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309),
+                    "Sesi Ujian Ditutup",
+                    color = textPrimary,
                     fontWeight = FontWeight.Bold
                 )
             },
             text = {
                 Text(
-                    "Anda terdeteksi meninggalkan layar aplikasi sebanyak ${leaveViolationCount}x saat ujian sedang berlangsung. Tetap berada di dalam aplikasi hingga jawaban dikumpulkan.",
+                    state.forcedTerminationNotice ?: "",
+                    color = textSecondary,
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = onBack,
+                    colors = ButtonDefaults.buttonColors(containerColor = studentAccent, contentColor = Color.White),
+                    shape = RoundedCornerShape(10.dp),
+                ) {
+                    Text("Kembali ke Daftar Ujian", fontWeight = FontWeight.Bold)
+                }
+            },
+        )
+    }
+
+    if ((showLeaveViolationDialog || state.violationLimitLocked) && isExamLocked) {
+        val isLimitReached = state.violationLimitLocked || leaveViolationCount >= state.maxViolations
+        val isFinalWarning = !isLimitReached && leaveViolationCount == state.maxViolations - 1
+        val alertColor = if (isLimitReached || isFinalWarning) {
+            Color(0xFFEF4444)
+        } else {
+            Color(0xFFF59E0B)
+        }
+        val titleText = when {
+            isLimitReached -> "Batas Pelanggaran (${leaveViolationCount}/${state.maxViolations})!"
+            isFinalWarning -> "PERINGATAN TERAKHIR (${leaveViolationCount}/${state.maxViolations})!"
+            else -> "Peringatan (${leaveViolationCount}/${state.maxViolations}): Dilarang Keluar!"
+        }
+        val bodyText = when {
+            isLimitReached ->
+                "Anda tercatat meninggalkan layar aplikasi sebanyak ${leaveViolationCount}/${state.maxViolations} kali. Sistem secara otomatis mengumpulkan jawaban Anda dan mengunci sesi ujian."
+            isFinalWarning ->
+                "Anda sudah meninggalkan layar ujian sebanyak ${leaveViolationCount} kali. Jika terjadi 1 pelanggaran lagi (${state.maxViolations}/${state.maxViolations}), ujian akan langsung dikumpulkan otomatis dan sesi Anda dikunci!"
+            else ->
+                "Anda terdeteksi meninggalkan layar aplikasi (${leaveViolationCount}/${state.maxViolations}). Tetap berada di dalam layar ujian hingga jawaban dikumpulkan."
+        }
+        AlertDialog(
+            onDismissRequest = {
+                if (!isLimitReached) {
+                    showLeaveViolationDialog = false
+                    tryEngageExamLockTask(activity)
+                }
+            },
+            containerColor = cardBg,
+            shape = RoundedCornerShape(22.dp),
+            icon = {
+                Icon(
+                    imageVector = if (isLimitReached) Icons.Default.Lock else Icons.Default.Warning,
+                    contentDescription = null,
+                    tint = alertColor,
+                    modifier = Modifier.size(32.dp)
+                )
+            },
+            title = {
+                Text(
+                    titleText,
+                    color = alertColor,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    bodyText,
                     color = textSecondary,
                     fontSize = 13.sp,
                     lineHeight = 19.sp,
@@ -808,13 +895,28 @@ fun QuizAttemptScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        showLeaveViolationDialog = false
-                        tryEngageExamLockTask(activity)
+                        if (isLimitReached) {
+                            viewModel.submit()
+                        } else {
+                            showLeaveViolationDialog = false
+                            tryEngageExamLockTask(activity)
+                        }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = studentAccent, contentColor = Color.White),
+                    enabled = !isLimitReached || !state.isSubmitting,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isLimitReached || isFinalWarning) alertColor else studentAccent,
+                        contentColor = Color.White,
+                    ),
                     shape = RoundedCornerShape(10.dp),
                 ) {
-                    Text("Kembali ke Ujian", fontWeight = FontWeight.Bold)
+                    Text(
+                        when {
+                            isLimitReached && state.isSubmitting -> "Mengumpulkan Jawaban..."
+                            isLimitReached -> "Kirim Ulang Jawaban"
+                            else -> "Saya Mengerti, Lanjutkan"
+                        },
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
             },
         )
@@ -939,26 +1041,31 @@ private fun QuizTopBar(
         }
 
         if (isExamLocked) {
+            val bannerTint = if (leaveViolationCount >= 2) {
+                if (isDark) Color(0xFFF87171) else Color(0xFFDC2626)
+            } else {
+                lockAmber
+            }
             Spacer(Modifier.height(6.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(8.dp))
-                    .background(lockAmber.copy(alpha = 0.10f))
-                    .border(0.5.dp, lockAmber.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
+                    .background(bannerTint.copy(alpha = 0.12f))
+                    .border(0.5.dp, bannerTint.copy(alpha = 0.40f), RoundedCornerShape(8.dp))
                     .padding(horizontal = 10.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
             ) {
                 Text(
                     text = if (leaveViolationCount > 0) {
-                        "Dilarang keluar aplikasi • Peringatan keluar: ${leaveViolationCount}x"
+                        "Dilarang keluar aplikasi • Peringatan keluar: ${leaveViolationCount}/3"
                     } else {
-                        "Mode Anti-Keluar Aktif • Selesaikan & kumpulkan ujian sebelum keluar"
+                        "Mode Anti-Keluar Aktif • Maks. 3x pelanggaran sebelum dikumpulkan otomatis"
                     },
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = lockAmber,
+                    color = bannerTint,
                     textAlign = TextAlign.Center,
                 )
             }

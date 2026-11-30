@@ -85,9 +85,21 @@ data class QuizAttemptDto(
     val status: String = "in_progress",
     @SerialName("student_name") val studentName: String? = null,
     @SerialName("student_nisn") val studentNisn: String? = null,
+    @SerialName("leave_violations_count") val leaveViolationsCount: Int = 0,
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("updated_at") val updatedAt: String? = null,
     val answers: List<AttemptAnswerDetailDto> = emptyList(),
+)
+
+@Serializable
+data class ProctorEventResponseDto(
+    val recorded: Boolean = true,
+    @SerialName("attempt_status") val attemptStatus: String? = null,
+    @SerialName("leave_violations_count") val leaveViolationsCount: Int = 0,
+    @SerialName("max_violations") val maxViolations: Int = 3,
+    @SerialName("violation_stage") val violationStage: String = "CLEAN",
+    @SerialName("violation_limit_reached") val violationLimitReached: Boolean = false,
+    val reason: String? = null,
 )
 
 @Serializable

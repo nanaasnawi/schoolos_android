@@ -1008,7 +1008,11 @@ private fun ProctorParticipantCard(
                     }
                     if (participant.leaveViolationsCount > 0) {
                         Text(
-                            text = "${participant.leaveViolationsCount}x Keluar Aplikasi",
+                            text = if (participant.leaveViolationsCount >= 3) {
+                                "${participant.leaveViolationsCount}/3 Keluar • TERKUNCI"
+                            } else {
+                                "${participant.leaveViolationsCount}/3 Keluar Aplikasi"
+                            },
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = NeonError,
@@ -1031,7 +1035,10 @@ private fun ProctorParticipantCard(
                     )
                     if (participant.proctorStatus == "IN_PROGRESS") {
                         SmallProctorButton("Paksa Kumpul", Icons.Rounded.Gavel, NeonError, onForceSubmit)
-                    } else if (participant.proctorStatus in listOf("COMPLETED", "NEED_GRADING")) {
+                    }
+                    if (participant.proctorStatus in listOf("COMPLETED", "NEED_GRADING") ||
+                        (participant.proctorStatus == "IN_PROGRESS" && participant.leaveViolationsCount >= 3)
+                    ) {
                         SmallProctorButton("Buka Ulang", Icons.Rounded.Replay, NeonWarning, onReopen)
                     }
                 }

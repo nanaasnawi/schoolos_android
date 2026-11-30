@@ -423,9 +423,11 @@ class QuizRepositoryImpl @Inject constructor(
         attemptId: String,
         eventType: String,
         detail: String?,
-    ): Result<Unit> = runCatching {
-        if (attemptId.isBlank()) return@runCatching
-        api.recordProctorEvent(
+    ): Result<com.schoolos.android.domain.model.ProctorEventResult> = runCatching {
+        if (attemptId.isBlank()) {
+            return@runCatching com.schoolos.android.domain.model.ProctorEventResult(recorded = false)
+        }
+        val response = api.recordProctorEvent(
             quizId = quizId,
             attemptId = attemptId,
             request = com.schoolos.android.data.remote.dto.RecordProctorEventRequestDto(
@@ -434,7 +436,7 @@ class QuizRepositoryImpl @Inject constructor(
                 devicePlatform = "ANDROID",
             ),
         )
-        Unit
+        response.data?.dtoToDomain() ?: com.schoolos.android.domain.model.ProctorEventResult()
     }
 }
 

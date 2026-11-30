@@ -94,6 +94,8 @@ fun LazyListScope.studentContent(
     studentAssignments: List<Assignment> = emptyList(),
     studentMaterials: List<LearningMaterial> = emptyList(),
     studyTracker: com.schoolos.android.domain.model.StudyTracker? = null,
+    activeLiveExams: List<Quiz> = emptyList(),
+    onNavigateToActiveQuizzesToday: () -> Unit = onNavigateToQuizzes,
 ) {
     // ── 0. GREETING HERO BANNER (SOFT BLUE EDITORIAL DESIGN) ─────────────────
     item {
@@ -105,6 +107,65 @@ fun LazyListScope.studentContent(
             todaySessionsCount = todaySessions.size,
             onNavigateToSessions = onNavigateToSessions,
         )
+    }
+
+    if (activeLiveExams.isNotEmpty()) {
+        item {
+            val isDark = LocalIsDarkTheme.current
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .clickable(onClick = onNavigateToActiveQuizzesToday),
+                shape = RoundedCornerShape(18.dp),
+                color = if (isDark) Color(0xFF0C2233) else Color(0xFFECFEFF),
+                border = BorderStroke(1.2.dp, StudentNeon.copy(alpha = 0.5f)),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(NeonSuccess.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            tint = NeonSuccess,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "${activeLiveExams.size} Ujian Aktif Sedang Berlangsung",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "${activeLiveExams.first().title} • Ketuk untuk fokus ke ujian aktif hari ini",
+                            fontSize = 11.sp,
+                            color = TextSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        tint = StudentNeon,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
     }
 
     // ── 0.5. MISI GAME TUGAS DARI GURU (TAMPIL HANYA JIKA ADA TUGAS GAME AKTIF) ──

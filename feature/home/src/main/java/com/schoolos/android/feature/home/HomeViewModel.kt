@@ -125,6 +125,7 @@ data class HomeUiState(
     val activeStartedQuizId: String? = null,
     val activeStartedQuizTitle: String? = null,
     val activeStartedQuizIsResume: Boolean = false,
+    val activeLiveExams: List<com.schoolos.android.domain.model.Quiz> = emptyList(),
 )
 
 @HiltViewModel
@@ -157,6 +158,7 @@ class HomeViewModel @Inject constructor(
     private var currentAuth = AuthState()
     private var cachedClassMap: Map<String, String> = emptyMap()
     private var cachedSubjectMap: Map<String, String> = emptyMap()
+    private var cachedStudentQuizzes: List<com.schoolos.android.domain.model.Quiz> = emptyList()
     private var teacherScheduledClassIds: Set<String> = emptySet()
     private var teacherScheduledClassNames: Set<String> = emptySet()
 
@@ -191,9 +193,48 @@ class HomeViewModel @Inject constructor(
                     if (_state.value.urgentTeachingSession != updatedUrgent) {
                         _state.update { it.copy(urgentTeachingSession = updatedUrgent) }
                     }
+                } else if (!currentAuth.isTeacher && !currentAuth.isPrincipal && !currentAuth.isParent && cachedStudentQuizzes.isNotEmpty()) {
+                    val refreshedOpenExams = computeActiveTodayExamsForStudent(
+                        quizzes = cachedStudentQuizzes,
+                        studentEnrolledClass = currentAuth.className?.trim()?.takeIf { it.isNotBlank() && !it.equals("ALL", ignoreCase = true) },
+                    )
+                    if (refreshedOpenExams.map { it.id } != _state.value.activeLiveExams.map { it.id }) {
+                        val prioritizedExam = refreshedOpenExams.firstOrNull()
+                        _state.update { current ->
+                            current.copy(
+                                activeLiveExams = refreshedOpenExams,
+                                activeStartedQuizId = prioritizedExam?.id,
+                                activeStartedQuizTitle = prioritizedExam?.title,
+                                activeStartedQuizIsResume = prioritizedExam?.studentAttemptStatus.equals("in_progress", ignoreCase = true),
+                            )
+                        }
+                    }
                 }
             }
         }
+    }
+
+    private fun computeActiveTodayExamsForStudent(
+        quizzes: List<com.schoolos.android.domain.model.Quiz>,
+        studentEnrolledClass: String?,
+    ): List<com.schoolos.android.domain.model.Quiz> {
+        val nowMs = System.currentTimeMillis()
+        return quizzes.filter { q ->
+            val classMatch = studentEnrolledClass == null ||
+                com.schoolos.android.core.designsystem.matchesClassFilter(q.className, studentEnrolledClass) ||
+                (q.className.isNullOrBlank() && com.schoolos.android.core.designsystem.matchesClassFilter(q.title, studentEnrolledClass))
+            classMatch && q.isActiveTodayForStudent(nowMs)
+        }.sortedWith(
+            compareByDescending<com.schoolos.android.domain.model.Quiz> {
+                it.studentAttemptStatus.equals("in_progress", ignoreCase = true)
+            }.thenByDescending {
+                it.examMode.equals("PROCTORED_CBT", ignoreCase = true) || it.requiresToken
+            }.thenBy {
+                com.schoolos.android.domain.model.Quiz.parseIsoInstantOrNull(it.endAt)?.toEpochMilli() ?: Long.MAX_VALUE
+            }.thenBy {
+                com.schoolos.android.domain.model.Quiz.parseIsoInstantOrNull(it.releaseAt ?: it.startAt)?.toEpochMilli() ?: Long.MAX_VALUE
+            }
+        )
     }
 
     private fun observeNotifications() {
@@ -583,20 +624,13 @@ class HomeViewModel @Inject constructor(
 
                 launch {
                     quizRepository.getQuizzes(classId = "").onSuccess { quizzes ->
-                        val openExams = quizzes.filter { q ->
-                            val classMatch = studentEnrolledClass == null ||
-                                com.schoolos.android.core.designsystem.matchesClassFilter(q.className, studentEnrolledClass) ||
-                                (q.className.isNullOrBlank() && com.schoolos.android.core.designsystem.matchesClassFilter(q.title, studentEnrolledClass))
-                            classMatch && q.isCurrentlyOpenForExam
-                        }
-                        val prioritizedExam = openExams.firstOrNull {
-                            it.studentAttemptStatus.equals("in_progress", ignoreCase = true)
-                        } ?: openExams.firstOrNull {
-                            it.examMode == "PROCTORED_CBT" || it.requiresToken
-                        } ?: openExams.firstOrNull()
+                        cachedStudentQuizzes = quizzes
+                        val openExams = computeActiveTodayExamsForStudent(quizzes, studentEnrolledClass)
+                        val prioritizedExam = openExams.firstOrNull()
 
                         _state.update { current ->
                             current.copy(
+                                activeLiveExams = openExams,
                                 activeStartedQuizId = prioritizedExam?.id,
                                 activeStartedQuizTitle = prioritizedExam?.title,
                                 activeStartedQuizIsResume = prioritizedExam?.studentAttemptStatus.equals("in_progress", ignoreCase = true),

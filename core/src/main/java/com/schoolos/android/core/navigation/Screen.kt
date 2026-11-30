@@ -40,6 +40,8 @@ sealed class Screen(val route: String) {
         fun createRoute(id: String) = "assignments/$id"
     }
     data object Quizzes : Screen("quizzes")
+    data object ActiveQuizzesToday : Screen("quizzes/active-today")
+    data object UpcomingQuizzes : Screen("quizzes/upcoming")
     data object QuizzesBySubject : Screen("quizzes/subject/{subjectId}?className={className}&date={date}") {
         fun createRoute(subjectId: String, className: String? = null, date: String? = null): String {
             val encodedSubject = Uri.encode(subjectId)

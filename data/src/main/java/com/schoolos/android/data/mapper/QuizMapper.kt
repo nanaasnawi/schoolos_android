@@ -2,6 +2,7 @@ package com.schoolos.android.data.mapper
 
 import com.schoolos.android.data.remote.dto.AttemptAnswerDetailDto
 import com.schoolos.android.data.remote.dto.ProctorEventDto
+import com.schoolos.android.data.remote.dto.ProctorEventResponseDto
 import com.schoolos.android.data.remote.dto.ProctorMonitorDto
 import com.schoolos.android.data.remote.dto.ProctorMonitorSummaryDto
 import com.schoolos.android.data.remote.dto.ProctorParticipantRowDto
@@ -13,6 +14,7 @@ import com.schoolos.android.data.remote.dto.QuizAttemptDto
 import com.schoolos.android.data.remote.dto.QuizChoiceDto
 import com.schoolos.android.data.remote.dto.QuizDto
 import com.schoolos.android.data.remote.dto.QuizQuestionDto
+import com.schoolos.android.domain.model.ProctorEventResult
 import com.schoolos.android.domain.model.Quiz
 import com.schoolos.android.domain.model.QuizAttempt
 import com.schoolos.android.domain.model.QuizChoice
@@ -91,9 +93,20 @@ fun QuizAttemptDto.toDomain() = QuizAttempt(
     status = status,
     studentName = studentName,
     studentNisn = studentNisn,
+    leaveViolationsCount = leaveViolationsCount,
     createdAt = createdAt ?: "",
     updatedAt = updatedAt ?: "",
     answers = answers.map { it.toDomain() },
+)
+
+fun ProctorEventResponseDto.toDomain() = ProctorEventResult(
+    recorded = recorded,
+    attemptStatus = attemptStatus,
+    leaveViolationsCount = leaveViolationsCount,
+    maxViolations = maxViolations,
+    violationStage = violationStage,
+    violationLimitReached = violationLimitReached,
+    reason = reason,
 )
 
 fun QuizQuestionDto.toDomain() = QuizQuestion(

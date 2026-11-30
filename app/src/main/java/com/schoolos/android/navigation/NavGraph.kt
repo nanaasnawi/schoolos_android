@@ -50,6 +50,7 @@ import com.schoolos.android.feature.quizzes.QuizAttemptScreen
 import com.schoolos.android.feature.quizzes.QuizBuilderScreen
 import com.schoolos.android.feature.quizzes.QuizDetailScreen
 import com.schoolos.android.feature.quizzes.QuizListScreen
+import com.schoolos.android.feature.quizzes.StudentQuizPortalMode
 import com.schoolos.android.feature.quizzes.QuizResultScreen
 import com.schoolos.android.feature.sessions.SessionDetailScreen
 import com.schoolos.android.feature.sessions.TodayScreen
@@ -257,6 +258,7 @@ fun NavGraph(
                     onNavigateToAssignments = { navController.navigate(Screen.Assignments.route) },
                     onNavigateToAssignmentDetail = { assignmentId -> navController.navigate(Screen.AssignmentDetail.createRoute(assignmentId)) },
                     onNavigateToQuizzes = { navController.navigate(Screen.Quizzes.route) },
+                    onNavigateToActiveQuizzesToday = { navController.navigate(Screen.ActiveQuizzesToday.route) },
                     onNavigateToQuizDetail = { quizId -> navController.navigate(Screen.QuizDetail.createRoute(quizId)) },
                     onNavigateToNotifications = { navController.navigate(Screen.Notifications.route) },
                     onNavigateToGrades = { navController.navigate(Screen.Grades.route) },
@@ -474,9 +476,30 @@ fun NavGraph(
             // Quizzes
             composable(Screen.Quizzes.route) {
                 QuizListScreen(
+                    studentMode = StudentQuizPortalMode.STANDARD,
                     onBack = { navController.popBackStack() },
                     onQuizClick = { id -> navController.navigate(Screen.QuizDetail.createRoute(id)) },
                     onCreateQuiz = { navController.navigate(Screen.QuizBuilder.route) },
+                    onNavigateToUpcomingQuizzes = { navController.navigate(Screen.UpcomingQuizzes.route) },
+                    onNavigateToActiveQuizzesToday = { navController.navigate(Screen.ActiveQuizzesToday.route) },
+                )
+            }
+            composable(Screen.ActiveQuizzesToday.route) {
+                QuizListScreen(
+                    studentMode = StudentQuizPortalMode.ACTIVE_TODAY,
+                    onBack = { navController.popBackStack() },
+                    onQuizClick = { id -> navController.navigate(Screen.QuizDetail.createRoute(id)) },
+                    onCreateQuiz = { navController.navigate(Screen.QuizBuilder.route) },
+                    onNavigateToUpcomingQuizzes = { navController.navigate(Screen.UpcomingQuizzes.route) },
+                )
+            }
+            composable(Screen.UpcomingQuizzes.route) {
+                QuizListScreen(
+                    studentMode = StudentQuizPortalMode.UPCOMING_ONLY,
+                    onBack = { navController.popBackStack() },
+                    onQuizClick = { id -> navController.navigate(Screen.QuizDetail.createRoute(id)) },
+                    onCreateQuiz = { navController.navigate(Screen.QuizBuilder.route) },
+                    onNavigateToActiveQuizzesToday = { navController.navigate(Screen.ActiveQuizzesToday.route) },
                 )
             }
             composable(
@@ -500,9 +523,12 @@ fun NavGraph(
                 QuizListScreen(
                     subjectId = subjectId,
                     className = className,
+                    studentMode = StudentQuizPortalMode.STANDARD,
                     onBack = { navController.popBackStack() },
                     onQuizClick = { id -> navController.navigate(Screen.QuizDetail.createRoute(id)) },
                     onCreateQuiz = { navController.navigate(Screen.QuizBuilder.route) },
+                    onNavigateToUpcomingQuizzes = { navController.navigate(Screen.UpcomingQuizzes.route) },
+                    onNavigateToActiveQuizzesToday = { navController.navigate(Screen.ActiveQuizzesToday.route) },
                 )
             }
             composable(

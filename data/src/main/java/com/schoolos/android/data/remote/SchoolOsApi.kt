@@ -257,7 +257,7 @@ interface SchoolOsApi {
         @Path("id") quizId: String,
         @Path("attempt_id") attemptId: String,
         @Body request: RecordProctorEventRequestDto,
-    ): ApiResponse<kotlinx.serialization.json.JsonElement>
+    ): ApiResponse<ProctorEventResponseDto>
 
 
     // Sessions

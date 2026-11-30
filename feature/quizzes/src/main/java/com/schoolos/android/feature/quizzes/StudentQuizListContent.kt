@@ -173,9 +173,8 @@ private fun StudentQuizCard(
     val successColor = if (isDark) Color(0xFF34D399) else Color(0xFF16A34A)
     val warningColor = if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
 
-    val phase = quiz.effectivePhase
-    val isCompletedByStudent = quiz.studentHasCompleted ||
-        quiz.studentAttemptStatus?.lowercase() in listOf("completed", "submitted", "graded")
+    val phase = quiz.phaseAt(nowMs)
+    val isCompletedByStudent = quiz.isStudentDone()
     val isInProgress = quiz.studentAttemptStatus?.lowercase() == "in_progress"
     val accentColor = when {
         isCompletedByStudent -> successColor

@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,13 +39,19 @@ import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -92,7 +99,7 @@ import com.schoolos.android.core.designsystem.TextPrimary
 import com.schoolos.android.core.designsystem.TextSecondary
 import com.schoolos.android.core.designsystem.TextTertiary
 
-private val ShownStartedExamToasts = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+private val DismissedLiveExamPopupKeys = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
 @Composable
 fun HomeScreen(
@@ -102,6 +109,7 @@ fun HomeScreen(
     onNavigateToAssignments: () -> Unit = {},
     onNavigateToAssignmentDetail: (String) -> Unit = {},
     onNavigateToQuizzes: () -> Unit = {},
+    onNavigateToActiveQuizzesToday: () -> Unit = onNavigateToQuizzes,
     onNavigateToQuizDetail: (String) -> Unit = {},
     onNavigateToGrades: () -> Unit = {},
     onNavigateToProgress: () -> Unit = {},
@@ -177,28 +185,20 @@ fun HomeScreen(
         viewModel.refresh(isPullRefresh = false)
     }
 
+    val activeExamPopupKey = remember(state.activeLiveExams) {
+        state.activeLiveExams.joinToString("|") { it.id }
+    }
+    var showActiveExamPopup by remember { mutableStateOf(false) }
+
     LaunchedEffect(
-        state.activeStartedQuizId,
-        state.activeStartedQuizTitle,
-        state.activeStartedQuizIsResume,
+        activeExamPopupKey,
         isPrincipal,
         isTeacher,
         isParent,
     ) {
-        val qId = state.activeStartedQuizId
-        val qTitle = state.activeStartedQuizTitle
-        if (!isPrincipal && !isTeacher && !isParent && !qId.isNullOrBlank() && !qTitle.isNullOrBlank()) {
-            if (ShownStartedExamToasts.add(qId)) {
-                val msg = if (state.activeStartedQuizIsResume) {
-                    "Ujian CBT '$qTitle' sedang berlangsung! Segera lanjutkan & dilarang keluar aplikasi saat mengerjakan."
-                } else {
-                    "Ujian CBT '$qTitle' sudah dimulai! Buka menu Kuis & CBT dan dilarang keluar aplikasi saat ujian."
-                }
-                android.widget.Toast.makeText(
-                    context,
-                    msg,
-                    android.widget.Toast.LENGTH_LONG
-                ).show()
+        if (!isPrincipal && !isTeacher && !isParent && activeExamPopupKey.isNotBlank()) {
+            if (DismissedLiveExamPopupKeys.add(activeExamPopupKey)) {
+                showActiveExamPopup = true
             }
         }
     }
@@ -629,11 +629,24 @@ fun HomeScreen(
                         studentAssignments       = state.studentAssignments,
                         studentMaterials         = state.studentMaterials,
                         studyTracker             = state.studyTracker,
+                        activeLiveExams          = state.activeLiveExams,
+                        onNavigateToActiveQuizzesToday = onNavigateToActiveQuizzesToday,
                     )
                 }
             }
         }
     }
+
+        if (showActiveExamPopup && isStudentRole && state.activeLiveExams.isNotEmpty()) {
+            LiveExamHomePopupDialog(
+                exams = state.activeLiveExams,
+                onDismiss = { showActiveExamPopup = false },
+                onOpenActiveSchedule = {
+                    showActiveExamPopup = false
+                    onNavigateToActiveQuizzesToday()
+                },
+            )
+        }
 
         if (activeReadingBook != null) {
             BookReaderDialog(
@@ -651,6 +664,186 @@ fun HomeScreen(
         }
 
 
+    }
+}
+
+@Composable
+private fun LiveExamHomePopupDialog(
+    exams: List<com.schoolos.android.domain.model.Quiz>,
+    onDismiss: () -> Unit,
+    onOpenActiveSchedule: () -> Unit,
+) {
+    val isDark = LocalIsDarkTheme.current
+    val surfaceBg = if (isDark) Color(0xFF14151A) else Color.White
+    val surfaceBorder = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
+    val itemBg = if (isDark) Color(0xFF1B1D24) else Color(0xFFF8FAFC)
+    val accentBlue = StudentNeon
+    val liveGreen = NeonSuccess
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = surfaceBg,
+            border = BorderStroke(1.2.dp, accentBlue.copy(alpha = 0.45f)),
+            shadowElevation = 12.dp,
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = liveGreen.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, liveGreen.copy(alpha = 0.4f)),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(liveGreen)
+                        )
+                        Text(
+                            text = "UJIAN SEDANG BERLANGSUNG",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = liveGreen,
+                            letterSpacing = 0.5.sp,
+                        )
+                    }
+                }
+
+                Text(
+                    text = if (exams.size == 1) {
+                        "Ujian CBT Sudah Dimulai!"
+                    } else {
+                        "${exams.size} Ujian Aktif Hari Ini!"
+                    },
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = TextPrimary,
+                    letterSpacing = (-0.3).sp,
+                )
+
+                Text(
+                    text = "Ketuk kartu di bawah untuk langsung melihat daftar ujian yang sedang aktif hari ini saja agar tidak tertukar dengan jadwal mendatang.",
+                    fontSize = 12.5.sp,
+                    color = TextSecondary,
+                    lineHeight = 18.sp,
+                )
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    exams.take(3).forEach { exam ->
+                        val isResume = exam.studentAttemptStatus.equals("in_progress", ignoreCase = true)
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable(onClick = onOpenActiveSchedule),
+                            shape = RoundedCornerShape(14.dp),
+                            color = itemBg,
+                            border = BorderStroke(1.dp, surfaceBorder),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = (exam.subjectName ?: "Ujian CBT").uppercase(),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = accentBlue,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = if (isResume) "Lanjutkan" else "Aktif Sekarang",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (isResume) Color(0xFFF59E0B) else liveGreen,
+                                    )
+                                }
+                                Text(
+                                    text = exam.title,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TextPrimary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                val scheduleText = exam.formatWibScheduleSummary()
+                                val durationText = exam.timeLimitMinutes?.takeIf { it > 0 }?.let { "$it menit" }
+                                val metaLine = listOfNotNull(scheduleText, durationText).joinToString(" • ")
+                                if (metaLine.isNotBlank()) {
+                                    Text(
+                                        text = metaLine,
+                                        fontSize = 11.sp,
+                                        color = TextSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (exams.size > 3) {
+                        Text(
+                            text = "+${exams.size - 3} ujian aktif lainnya hari ini",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = accentBlue,
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(2.dp))
+
+                Button(
+                    onClick = onOpenActiveSchedule,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = accentBlue,
+                        contentColor = Color.White,
+                    ),
+                ) {
+                    Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "Buka Ujian Aktif Hari Ini",
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                ) {
+                    Text(
+                        text = "Tutup Sebentar",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = TextSecondary,
+                    )
+                }
+            }
+        }
     }
 }
 

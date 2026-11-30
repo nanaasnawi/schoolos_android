@@ -44,6 +44,11 @@ data class QuizAttemptUiState(
     val submitSuccess: Boolean = false,
     val submitError: String? = null,
     val resultAttempt: QuizAttempt? = null,
+    val leaveViolationsCount: Int = 0,
+    val maxViolations: Int = 3,
+    val isProctoredCbt: Boolean = true,
+    val violationLimitLocked: Boolean = false,
+    val forcedTerminationNotice: String? = null,
 ) {
     val currentQuestion: QuizQuestion? get() = questions.getOrNull(currentIndex)
     val progress: Float get() = if (questions.isEmpty()) 0f else (currentIndex + 1).toFloat() / questions.size
@@ -94,6 +99,35 @@ class QuizAttemptViewModel @Inject constructor(
 
             val quiz = quizRes.getOrNull()
             val currentAttempt = attemptsRes.getOrNull()?.firstOrNull { it.id == attemptId }
+            val resolvedIsCbt = quiz == null ||
+                quiz.examMode.equals("PROCTORED_CBT", ignoreCase = true) ||
+                quiz.requiresToken ||
+                !quiz.examToken.isNullOrBlank()
+            val initialViolations = currentAttempt?.leaveViolationsCount ?: 0
+
+            val attemptStatusLower = currentAttempt?.status?.trim()?.lowercase()
+            if (attemptStatusLower in listOf("submitted", "completed", "graded", "auto_graded")) {
+                _state.value = _state.value.copy(
+                    isLoading = false,
+                    quiz = quiz,
+                    leaveViolationsCount = initialViolations,
+                    isProctoredCbt = resolvedIsCbt,
+                    forcedTerminationNotice = "Sesi ujian CBT ini sudah dikumpulkan atau ditutup oleh pengawas.",
+                )
+                return@launch
+            }
+
+            if (resolvedIsCbt && initialViolations >= 3) {
+                _state.value = _state.value.copy(
+                    isLoading = false,
+                    quiz = quiz,
+                    leaveViolationsCount = initialViolations,
+                    isProctoredCbt = resolvedIsCbt,
+                    violationLimitLocked = true,
+                    error = "Sesi ujian CBT Anda terkunci karena mencapai batas maksimal pelanggaran keluar aplikasi (${initialViolations}/3). Hubungi proktor/pengawas untuk Buka Ulang.",
+                )
+                return@launch
+            }
 
             questionsRes
                 .onSuccess { rawQuestions ->
@@ -111,6 +145,8 @@ class QuizAttemptViewModel @Inject constructor(
                         answers = mergedAnswers,
                         flaggedIds = mergedFlagged,
                         remainingSeconds = initialRemaining,
+                        leaveViolationsCount = initialViolations,
+                        isProctoredCbt = resolvedIsCbt,
                     )
 
                     if (initialRemaining != null) {
@@ -306,7 +342,55 @@ class QuizAttemptViewModel @Inject constructor(
     fun sendProctorEvent(eventType: String, detail: String? = null) {
         if (quizId.isBlank() || attemptId.isBlank() || _state.value.submitSuccess) return
         viewModelScope.launch {
-            repository.recordProctorEvent(quizId = quizId, attemptId = attemptId, eventType = eventType, detail = detail)
+            repository.recordProctorEvent(
+                quizId = quizId,
+                attemptId = attemptId,
+                eventType = eventType,
+                detail = detail,
+            ).onSuccess { ev ->
+                val cur = _state.value
+                val syncedCount = maxOf(cur.leaveViolationsCount, ev.leaveViolationsCount)
+                val nextMax = ev.maxViolations.coerceAtLeast(1)
+
+                if (ev.attemptTerminatedByServer) {
+                    timerJob?.cancel()
+                    clearSavedDraft()
+                    _state.value = cur.copy(
+                        leaveViolationsCount = syncedCount,
+                        maxViolations = nextMax,
+                        forcedTerminationNotice = "Sesi ujian CBT ini telah ditutup atau diselesaikan oleh pengawas/proktor.",
+                    )
+                    return@onSuccess
+                }
+
+                val limitHit = cur.isProctoredCbt && (ev.violationLimitReached || syncedCount >= nextMax)
+                _state.value = cur.copy(
+                    leaveViolationsCount = syncedCount,
+                    maxViolations = nextMax,
+                    violationLimitLocked = cur.violationLimitLocked || limitHit,
+                )
+                if (limitHit && !cur.isSubmitting && !cur.submitSuccess) {
+                    submit()
+                }
+            }
+        }
+    }
+
+    fun recordLocalLeaveViolation() {
+        val cur = _state.value
+        if (cur.submitSuccess || cur.forcedTerminationNotice != null) return
+        val nextCount = cur.leaveViolationsCount + 1
+        val limitHit = cur.isProctoredCbt && nextCount >= cur.maxViolations
+        _state.value = cur.copy(
+            leaveViolationsCount = nextCount,
+            violationLimitLocked = cur.violationLimitLocked || limitHit,
+        )
+        sendProctorEvent(
+            eventType = "APP_BACKGROUND",
+            detail = "Siswa keluar / meminimalkan aplikasi Android (${nextCount}/${cur.maxViolations})",
+        )
+        if (limitHit && !cur.isSubmitting && !cur.submitSuccess) {
+            submit()
         }
     }
 

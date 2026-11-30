@@ -1,5 +1,6 @@
 package com.schoolos.android.domain.repository
 
+import com.schoolos.android.domain.model.ProctorEventResult
 import com.schoolos.android.domain.model.Quiz
 import com.schoolos.android.domain.model.QuizAttempt
 import com.schoolos.android.domain.model.QuizProctorMonitor
@@ -60,7 +61,7 @@ interface QuizRepository {
         attemptId: String,
         eventType: String,
         detail: String? = null,
-    ): Result<Unit>
+    ): Result<ProctorEventResult>
 }
 
 data class ChoiceInput(

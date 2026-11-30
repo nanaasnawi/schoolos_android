@@ -40,6 +40,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.MonitorHeart
@@ -97,6 +98,12 @@ import com.schoolos.android.core.designsystem.TeacherNeon
 import com.schoolos.android.domain.model.Quiz
 import com.schoolos.android.domain.model.QuizProctorScheduleDashboard
 
+enum class StudentQuizPortalMode {
+    STANDARD,
+    ACTIVE_TODAY,
+    UPCOMING_ONLY,
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuizListScreen(
@@ -105,6 +112,9 @@ fun QuizListScreen(
     onCreateQuiz: () -> Unit = {},
     subjectId: String = "",
     className: String? = null,
+    studentMode: StudentQuizPortalMode = StudentQuizPortalMode.STANDARD,
+    onNavigateToUpcomingQuizzes: () -> Unit = {},
+    onNavigateToActiveQuizzesToday: () -> Unit = {},
     viewModel: QuizListViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
@@ -155,24 +165,36 @@ fun QuizListScreen(
         }
     }
 
-    val isStudentDone: (Quiz) -> Boolean = { q ->
-        q.studentHasCompleted ||
-            q.studentAttemptStatus?.lowercase() in listOf("completed", "submitted", "graded")
-    }
+    val isStudentDone: (Quiz) -> Boolean = { q -> q.isStudentDone() }
 
-    val statusMatchedQuizzes = remember(searchMatchedQuizzes, statusFilter, isTeacher) {
-        when (statusFilter) {
-            "LIVE" -> searchMatchedQuizzes.filter { q ->
-                if (!isTeacher) !isStudentDone(q) && q.effectivePhase == "LIVE"
+    val statusMatchedQuizzes = remember(searchMatchedQuizzes, statusFilter, isTeacher, nowMs, studentMode) {
+        when {
+            !isTeacher && studentMode == StudentQuizPortalMode.ACTIVE_TODAY -> {
+                searchMatchedQuizzes.filter { q ->
+                    q.isActiveTodayForStudent(nowMs)
+                }
+            }
+            !isTeacher && studentMode == StudentQuizPortalMode.UPCOMING_ONLY -> {
+                searchMatchedQuizzes.filter { q ->
+                    !isStudentDone(q) && q.phaseAt(nowMs) == "UPCOMING"
+                }
+            }
+            statusFilter == "LIVE" -> searchMatchedQuizzes.filter { q ->
+                if (!isTeacher) !isStudentDone(q) && q.phaseAt(nowMs) == "LIVE"
                 else q.effectivePhase == "LIVE"
             }
-            "UPCOMING" -> searchMatchedQuizzes.filter { q ->
-                if (!isTeacher) !isStudentDone(q) && q.effectivePhase == "UPCOMING"
+            statusFilter == "UPCOMING" -> searchMatchedQuizzes.filter { q ->
+                if (!isTeacher) !isStudentDone(q) && q.phaseAt(nowMs) == "UPCOMING"
                 else q.effectivePhase == "UPCOMING"
             }
-            "DRAFT" -> searchMatchedQuizzes.filter { it.effectivePhase == "DRAFT" }
-            "ENDED" -> searchMatchedQuizzes.filter { q ->
-                q.effectivePhase == "ENDED" || (!isTeacher && isStudentDone(q))
+            statusFilter == "DRAFT" -> searchMatchedQuizzes.filter { it.effectivePhase == "DRAFT" }
+            statusFilter == "ENDED" -> searchMatchedQuizzes.filter { q ->
+                if (!isTeacher) q.phaseAt(nowMs) == "ENDED" || isStudentDone(q)
+                else q.effectivePhase == "ENDED"
+            }
+            !isTeacher -> searchMatchedQuizzes.filter { q ->
+                // Standard student portal keeps upcoming exams out on a dedicated separate page
+                q.phaseAt(nowMs) != "UPCOMING" || isStudentDone(q)
             }
             else -> searchMatchedQuizzes
         }
@@ -183,14 +205,45 @@ fun QuizListScreen(
     val draftStaffQuizzes = statusMatchedQuizzes.filter { it.effectivePhase == "DRAFT" }
     val endedStaffQuizzes = statusMatchedQuizzes.filter { it.effectivePhase == "ENDED" }
 
-    val doneStudentQuizzes = statusMatchedQuizzes.filter {
-        it.effectivePhase == "ENDED" || isStudentDone(it)
+    val doneStudentQuizzes = if (!isTeacher && studentMode == StudentQuizPortalMode.STANDARD && statusFilter in listOf("ALL", "ENDED")) {
+        statusMatchedQuizzes.filter { it.phaseAt(nowMs) == "ENDED" || isStudentDone(it) }
+    } else {
+        emptyList()
     }
-    val upcomingStudentQuizzes = statusMatchedQuizzes.filter {
-        it !in doneStudentQuizzes && it.effectivePhase == "UPCOMING"
+    val upcomingStudentQuizzes = if (!isTeacher && studentMode == StudentQuizPortalMode.UPCOMING_ONLY) {
+        statusMatchedQuizzes
+            .filter { !isStudentDone(it) && it.phaseAt(nowMs) == "UPCOMING" }
+            .sortedBy { Quiz.parseIsoInstantOrNull(it.releaseAt ?: it.startAt)?.toEpochMilli() ?: Long.MAX_VALUE }
+    } else {
+        emptyList()
     }
-    val activeStudentQuizzes = statusMatchedQuizzes.filter {
-        it !in doneStudentQuizzes && it !in upcomingStudentQuizzes && it.isCurrentlyOpenForExam
+    val activeStudentQuizzes = if (!isTeacher && studentMode != StudentQuizPortalMode.UPCOMING_ONLY && statusFilter in listOf("ALL", "LIVE")) {
+        statusMatchedQuizzes
+            .filter { q ->
+                !isStudentDone(q) &&
+                    q.phaseAt(nowMs) != "UPCOMING" &&
+                    q.phaseAt(nowMs) != "ENDED" &&
+                    (studentMode != StudentQuizPortalMode.ACTIVE_TODAY || q.isActiveTodayForStudent(nowMs)) &&
+                    q.phaseAt(nowMs) == "LIVE"
+            }
+            .sortedWith(
+                compareByDescending<Quiz> { it.studentAttemptStatus.equals("in_progress", ignoreCase = true) }
+                    .thenBy { Quiz.parseIsoInstantOrNull(it.endAt)?.toEpochMilli() ?: Long.MAX_VALUE }
+                    .thenBy { Quiz.parseIsoInstantOrNull(it.releaseAt ?: it.startAt)?.toEpochMilli() ?: Long.MAX_VALUE }
+            )
+    } else {
+        emptyList()
+    }
+    val allUpcomingCountForStudent = remember(state.quizzes, nowMs) {
+        state.quizzes.count { !isStudentDone(it) && it.phaseAt(nowMs) == "UPCOMING" }
+    }
+    val allActiveTodayCountForStudent = remember(state.quizzes, nowMs) {
+        state.quizzes.count { it.isActiveTodayForStudent(nowMs) }
+    }
+    val nextUpcomingForStudent = remember(state.quizzes, nowMs) {
+        state.quizzes
+            .filter { !isStudentDone(it) && it.phaseAt(nowMs) == "UPCOMING" }
+            .minByOrNull { Quiz.parseIsoInstantOrNull(it.releaseAt ?: it.startAt)?.toEpochMilli() ?: Long.MAX_VALUE }
     }
 
     val sessionsById = remember(state.proctorSchedule) {
@@ -280,12 +333,16 @@ fun QuizListScreen(
                 title = when {
                     isPrincipal -> "Supervisi Ujian & CBT"
                     isTeacher -> "Kendali Kuis & Ujian CBT"
+                    studentMode == StudentQuizPortalMode.ACTIVE_TODAY -> "Ujian Aktif Hari Ini"
+                    studentMode == StudentQuizPortalMode.UPCOMING_ONLY -> "Jadwal Ujian Mendatang"
                     else -> "Portal Ujian & CBT Siswa"
                 },
                 subtitle = when {
                     isPrincipal -> "Token, jadwal & pantauan room proktor seluruh rombel"
                     isTeacher -> "Kelola jadwal, bagikan token & pantau peserta realtime"
-                    else -> "Jadwal ujian CBT, persiapan token & hasil evaluasi"
+                    studentMode == StudentQuizPortalMode.ACTIVE_TODAY -> "Hanya ujian yang sedang dibuka untuk Anda kerjakan hari ini"
+                    studentMode == StudentQuizPortalMode.UPCOMING_ONLY -> "Daftar ujian terjadwal berikutnya (belum dibuka)"
+                    else -> "Fokus ujian aktif siap dikerjakan & riwayat selesai"
                 },
                 onBack = onBack,
                 actions = {
@@ -449,25 +506,66 @@ fun QuizListScreen(
                                             widthClass = widthClass,
                                         )
                                     } else {
-                                        val spotlightQuiz = state.quizzes.firstOrNull { q ->
-                                            val done = q.studentHasCompleted || q.studentAttemptStatus?.lowercase() in listOf("completed", "submitted", "graded")
-                                            !done && (q.effectivePhase == "LIVE" || q.effectivePhase == "UPCOMING")
+                                        val spotlightQuiz = when (studentMode) {
+                                            StudentQuizPortalMode.ACTIVE_TODAY -> state.quizzes.firstOrNull { q ->
+                                                q.isActiveTodayForStudent(nowMs)
+                                            }
+                                            StudentQuizPortalMode.UPCOMING_ONLY -> nextUpcomingForStudent
+                                            StudentQuizPortalMode.STANDARD -> state.quizzes.firstOrNull { q ->
+                                                !isStudentDone(q) && q.phaseAt(nowMs) == "LIVE"
+                                            } ?: nextUpcomingForStudent
                                         }
                                         StudentQuizHeroBanner(
-                                            activeCount = state.quizzes.count { it.isCurrentlyOpenForExam },
-                                            upcomingCount = state.quizzes.count {
-                                                !it.studentHasCompleted && it.effectivePhase == "UPCOMING"
-                                            },
-                                            doneCount = state.quizzes.count {
-                                                it.studentHasCompleted ||
-                                                    it.studentAttemptStatus?.lowercase() in listOf("completed", "submitted", "graded") ||
-                                                    it.effectivePhase == "ENDED"
-                                            },
+                                            activeCount = state.quizzes.count { !isStudentDone(it) && it.phaseAt(nowMs) == "LIVE" },
+                                            upcomingCount = allUpcomingCountForStudent,
+                                            doneCount = state.quizzes.count { isStudentDone(it) || it.phaseAt(nowMs) == "ENDED" },
                                             totalCount = state.quizzes.size,
                                             spotlightQuiz = spotlightQuiz,
+                                            studentMode = studentMode,
                                             nowMs = nowMs,
-                                            onOpenSpotlight = { qId -> onQuizClick(qId) },
+                                            onOpenSpotlight = { qId ->
+                                                val isUpcomingSpotlight = spotlightQuiz?.id == qId && spotlightQuiz.phaseAt(nowMs) == "UPCOMING"
+                                                if (studentMode == StudentQuizPortalMode.STANDARD && isUpcomingSpotlight) {
+                                                    onNavigateToUpcomingQuizzes()
+                                                } else {
+                                                    onQuizClick(qId)
+                                                }
+                                            },
+                                            onOpenUpcomingPage = {
+                                                if (studentMode != StudentQuizPortalMode.UPCOMING_ONLY) {
+                                                    onNavigateToUpcomingQuizzes()
+                                                }
+                                            },
+                                            onOpenActivePage = {
+                                                if (studentMode == StudentQuizPortalMode.UPCOMING_ONLY) {
+                                                    onNavigateToActiveQuizzesToday()
+                                                }
+                                            },
                                         )
+                                    }
+                                }
+
+                                // Separate Schedule Shortcut / Mode Notice for Students
+                                if (!isTeacher) {
+                                    if (studentMode == StudentQuizPortalMode.UPCOMING_ONLY) {
+                                        item(key = "upcoming-mode-notice") {
+                                            StudentScheduleModeNoticeCard(
+                                                title = "Halaman Khusus Jadwal Ujian Mendatang",
+                                                subtitle = "Daftar ini hanya menampilkan ujian yang belum dibuka agar Anda tidak bingung saat hari ujian berlangsung.",
+                                                actionLabel = if (allActiveTodayCountForStudent > 0) {
+                                                    "Buka $allActiveTodayCountForStudent Ujian Aktif Hari Ini"
+                                                } else null,
+                                                onAction = onNavigateToActiveQuizzesToday,
+                                            )
+                                        }
+                                    } else if (allUpcomingCountForStudent > 0) {
+                                        item(key = "upcoming-shortcut") {
+                                            UpcomingScheduleShortcutCard(
+                                                upcomingCount = allUpcomingCountForStudent,
+                                                nextExam = nextUpcomingForStudent,
+                                                onClick = onNavigateToUpcomingQuizzes,
+                                            )
+                                        }
                                     }
                                 }
 
@@ -502,12 +600,14 @@ fun QuizListScreen(
                                             ended = searchMatchedQuizzes.count { it.effectivePhase == "ENDED" },
                                         )
                                     } else {
+                                        val stuLive = searchMatchedQuizzes.count { !isStudentDone(it) && it.phaseAt(nowMs) == "LIVE" }
+                                        val stuDone = searchMatchedQuizzes.count { it.phaseAt(nowMs) == "ENDED" || isStudentDone(it) }
                                         QuizFilterChipCounts(
-                                            all = searchMatchedQuizzes.size,
-                                            live = searchMatchedQuizzes.count { !isStudentDone(it) && it.effectivePhase == "LIVE" },
-                                            upcoming = searchMatchedQuizzes.count { !isStudentDone(it) && it.effectivePhase == "UPCOMING" },
+                                            all = stuLive + stuDone,
+                                            live = stuLive,
+                                            upcoming = allUpcomingCountForStudent,
                                             draft = 0,
-                                            ended = searchMatchedQuizzes.count { it.effectivePhase == "ENDED" || isStudentDone(it) },
+                                            ended = stuDone,
                                         )
                                     }
                                     QuizSearchAndFilterBar(
@@ -516,9 +616,15 @@ fun QuizListScreen(
                                         selectedStatus = statusFilter,
                                         onSelectStatus = { statusFilter = it },
                                         isTeacher = isTeacher,
+                                        showStatusChips = isTeacher || studentMode == StudentQuizPortalMode.STANDARD,
                                         counts = chipCounts,
                                     )
                                 }
+
+                                val studentDisplayEmpty = !isTeacher &&
+                                    activeStudentQuizzes.isEmpty() &&
+                                    upcomingStudentQuizzes.isEmpty() &&
+                                    doneStudentQuizzes.isEmpty()
 
                                 if (isTeacher && staffMainTab == 1) {
                                     if (filteredScheduleSessions.isEmpty()) {
@@ -544,16 +650,66 @@ fun QuizListScreen(
                                             onQuizClick = onQuizClick,
                                         )
                                     }
-                                } else if (statusMatchedQuizzes.isEmpty()) {
+                                } else if ((isTeacher && statusMatchedQuizzes.isEmpty()) || studentDisplayEmpty) {
                                     item(key = "empty-quizzes") {
+                                        val (emptyTitle, emptySub, emptyActionLabel, emptyAction) = when {
+                                            isTeacher && state.quizzes.isEmpty() -> listOf(
+                                                "Belum Ada Paket Ujian",
+                                                "Buat paket kuis atau ujian baru melalui tombol + di pojok kanan bawah",
+                                                null,
+                                                null,
+                                            )
+                                            isTeacher -> listOf(
+                                                "Tidak Ditemukan",
+                                                "Ubah kata kunci pencarian atau pilih filter status lainnya.",
+                                                null,
+                                                null,
+                                            )
+                                            queryLower.isNotEmpty() -> listOf(
+                                                "Tidak Ditemukan",
+                                                "Ubah kata kunci pencarian Anda.",
+                                                null,
+                                                null,
+                                            )
+                                            studentMode == StudentQuizPortalMode.UPCOMING_ONLY -> listOf(
+                                                "Belum Ada Jadwal Ujian Mendatang",
+                                                "Saat ini tidak ada ujian terjadwal berikutnya untuk kelas Anda.",
+                                                if (allActiveTodayCountForStudent > 0) "Lihat Ujian Aktif Hari Ini" else null,
+                                                if (allActiveTodayCountForStudent > 0) onNavigateToActiveQuizzesToday else null,
+                                            )
+                                            studentMode == StudentQuizPortalMode.ACTIVE_TODAY -> listOf(
+                                                "Belum Ada Ujian Aktif Hari Ini",
+                                                if (allUpcomingCountForStudent > 0) {
+                                                    "Saat ini belum ada ujian yang dibuka hari ini. Terdapat $allUpcomingCountForStudent ujian terjadwal pada halaman Jadwal Mendatang."
+                                                } else {
+                                                    "Belum ada sesi ujian yang dibuka untuk dikerjakan hari ini."
+                                                },
+                                                if (allUpcomingCountForStudent > 0) "Lihat Jadwal Mendatang ($allUpcomingCountForStudent)" else null,
+                                                if (allUpcomingCountForStudent > 0) onNavigateToUpcomingQuizzes else null,
+                                            )
+                                            allUpcomingCountForStudent > 0 && statusFilter != "ENDED" -> listOf(
+                                                "Belum Ada Ujian Aktif Saat Ini",
+                                                "Semua ujian yang masih terjadwal ($allUpcomingCountForStudent Ujian) dipisahkan ke halaman Jadwal Mendatang agar fokus ke ujian hari ini.",
+                                                "Buka Jadwal Mendatang ($allUpcomingCountForStudent)",
+                                                onNavigateToUpcomingQuizzes,
+                                            )
+                                            statusFilter == "ENDED" -> listOf(
+                                                "Belum Ada Ujian Selesai",
+                                                "Ujian yang telah Anda selesaikan akan muncul di tab ini.",
+                                                null,
+                                                null,
+                                            )
+                                            else -> listOf(
+                                                "Belum Ada Paket Ujian",
+                                                "Guru belum menerbitkan jadwal kuis atau ujian CBT untuk kelas Anda.",
+                                                null,
+                                                null,
+                                            )
+                                        }
+                                        @Suppress("UNCHECKED_CAST")
                                         EmptyQuizStateCard(
-                                            title = if (state.quizzes.isEmpty()) "Belum Ada Paket Ujian" else "Tidak Ditemukan",
-                                            subtitle = if (state.quizzes.isEmpty()) {
-                                                if (isTeacher) "Buat paket kuis atau ujian baru melalui tombol + di pojok kanan bawah"
-                                                else "Guru belum menerbitkan jadwal kuis atau ujian CBT untuk kelas Anda"
-                                            } else {
-                                                "Ubah kata kunci pencarian atau pilih filter status lainnya."
-                                            },
+                                            title = emptyTitle as String,
+                                            subtitle = emptySub as String,
                                             cardBg = cardBg,
                                             cardBorder = cardBorder,
                                             innerCardBg = innerCardBg,
@@ -561,6 +717,8 @@ fun QuizListScreen(
                                             textPrimary = textPrimary,
                                             textSecondary = textSecondary,
                                             textTertiary = textTertiary,
+                                            actionLabel = emptyActionLabel as String?,
+                                            onAction = emptyAction as (() -> Unit)?,
                                         )
                                     }
                                 } else if (isTeacher) {
@@ -683,6 +841,7 @@ private fun QuizSearchAndFilterBar(
     selectedStatus: String,
     onSelectStatus: (String) -> Unit,
     isTeacher: Boolean,
+    showStatusChips: Boolean = true,
     counts: QuizFilterChipCounts,
 ) {
     val isDark = LocalIsDarkTheme.current
@@ -732,54 +891,190 @@ private fun QuizSearchAndFilterBar(
             modifier = Modifier.fillMaxWidth(),
         )
 
-        val chips = if (isTeacher) {
-            listOf(
-                "ALL" to "Semua (${counts.all})",
-                "LIVE" to "Live (${counts.live})",
-                "UPCOMING" to "Terjadwal (${counts.upcoming})",
-                "DRAFT" to "Draf (${counts.draft})",
-                "ENDED" to "Berakhir (${counts.ended})",
-            )
-        } else {
-            listOf(
-                "ALL" to "Semua (${counts.all})",
-                "LIVE" to "Dibuka (${counts.live})",
-                "UPCOMING" to "Terjadwal (${counts.upcoming})",
-                "ENDED" to "Selesai (${counts.ended})",
-            )
-        }
+        if (showStatusChips) {
+            val chips = if (isTeacher) {
+                listOf(
+                    "ALL" to "Semua (${counts.all})",
+                    "LIVE" to "Live (${counts.live})",
+                    "UPCOMING" to "Terjadwal (${counts.upcoming})",
+                    "DRAFT" to "Draf (${counts.draft})",
+                    "ENDED" to "Berakhir (${counts.ended})",
+                )
+            } else {
+                listOf(
+                    "ALL" to "Semua (${counts.all})",
+                    "LIVE" to "Dibuka (${counts.live})",
+                    "ENDED" to "Selesai (${counts.ended})",
+                )
+            }
 
-        val chipRowState = rememberLazyListState()
-        val selectedIndex = chips.indexOfFirst { it.first == selectedStatus }.coerceAtLeast(0)
-        LaunchedEffect(selectedIndex) {
-            chipRowState.animateScrollToItem(selectedIndex)
-        }
+            val chipRowState = rememberLazyListState()
+            val selectedIndex = chips.indexOfFirst { it.first == selectedStatus }.coerceAtLeast(0)
+            LaunchedEffect(selectedIndex) {
+                chipRowState.animateScrollToItem(selectedIndex)
+            }
 
-        LazyRow(
-            state = chipRowState,
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(end = 8.dp),
+            LazyRow(
+                state = chipRowState,
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(end = 8.dp),
+            ) {
+                itemsIndexed(chips, key = { _, item -> item.first }) { _, (key, label) ->
+                    val isSelected = selectedStatus == key
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onSelectStatus(key) },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isSelected) accent else inputBg,
+                        border = BorderStroke(1.dp, if (isSelected) accent else inputBorder),
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = 12.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) Color.White else textSecondary,
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpcomingScheduleShortcutCard(
+    upcomingCount: Int,
+    nextExam: Quiz?,
+    onClick: () -> Unit,
+) {
+    val isDark = LocalIsDarkTheme.current
+    val cardBg = if (isDark) Color(0xFF1A1610) else Color(0xFFFFFBEB)
+    val cardBorder = NeonWarning.copy(alpha = if (isDark) 0.35f else 0.45f)
+    val textPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val textSecondary = if (isDark) Color(0xFFA1A1AA) else Color(0xFF64748B)
+    val nextSummary = nextExam?.let {
+        val window = formatExamWindowWib(it.startAt, it.endAt, it.releaseAt).combinedLabel
+        listOfNotNull(it.subjectName ?: it.title, window).joinToString(" • ")
+    }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = cardBg,
+        border = BorderStroke(1.dp, cardBorder),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            itemsIndexed(chips, key = { _, item -> item.first }) { _, (key, label) ->
-                val isSelected = selectedStatus == key
-                Surface(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onSelectStatus(key) },
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (isSelected) accent else inputBg,
-                    border = BorderStroke(1.dp, if (isSelected) accent else inputBorder),
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(NeonWarning.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.CalendarMonth,
+                    contentDescription = null,
+                    tint = NeonWarning,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Jadwal Ujian Mendatang ($upcomingCount Ujian)",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = nextSummary?.let { "Terpisah dari ujian aktif • Berikutnya: $it" }
+                        ?: "Buka halaman khusus ujian terjadwal yang belum dimulai",
+                    fontSize = 11.sp,
+                    color = textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "Lihat",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = NeonWarning,
+                )
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = NeonWarning,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudentScheduleModeNoticeCard(
+    title: String,
+    subtitle: String,
+    actionLabel: String?,
+    onAction: () -> Unit,
+) {
+    val isDark = LocalIsDarkTheme.current
+    val cardBg = if (isDark) Color(0xFF14151A) else Color(0xFFF8FAFC)
+    val cardBorder = if (isDark) Color(0xFF27272A) else Color(0xFFE2E8F0)
+    val textPrimary = if (isDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val textSecondary = if (isDark) Color(0xFFA1A1AA) else Color(0xFF64748B)
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = cardBg,
+        border = BorderStroke(1.dp, cardBorder),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = title,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = textPrimary,
+            )
+            Text(
+                text = subtitle,
+                fontSize = 11.5.sp,
+                color = textSecondary,
+                lineHeight = 16.sp,
+            )
+            if (actionLabel != null) {
+                Button(
+                    onClick = onAction,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = StudentNeon,
+                        contentColor = Color.White,
+                    ),
+                    modifier = Modifier.height(34.dp),
                 ) {
-                    Text(
-                        text = label,
-                        fontSize = 12.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) Color.White else textSecondary,
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
-                        maxLines = 1,
-                        softWrap = false,
-                    )
+                    Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(actionLabel, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -793,8 +1088,11 @@ private fun StudentQuizHeroBanner(
     doneCount: Int,
     totalCount: Int,
     spotlightQuiz: Quiz?,
+    studentMode: StudentQuizPortalMode = StudentQuizPortalMode.STANDARD,
     nowMs: Long,
     onOpenSpotlight: (String) -> Unit,
+    onOpenUpcomingPage: () -> Unit = {},
+    onOpenActivePage: () -> Unit = {},
 ) {
     val isDark = LocalIsDarkTheme.current
     val innerCardBg = if (isDark) Color(0xFF16171C) else Color.White
@@ -854,7 +1152,7 @@ private fun StudentQuizHeroBanner(
             }
 
             if (spotlightQuiz != null) {
-                val spPhase = spotlightQuiz.effectivePhase
+                val spPhase = spotlightQuiz.phaseAt(nowMs)
                 val spWindow = formatExamWindowWib(spotlightQuiz.startAt, spotlightQuiz.endAt, spotlightQuiz.releaseAt)
                 val spCountdown = if (spPhase == "LIVE") {
                     computeSecondsRemaining(spotlightQuiz.endAt, spotlightQuiz.secondsRemaining, nowMs)?.let { "Berakhir ${formatCountdownHuman(it)}" }
@@ -932,6 +1230,7 @@ private fun StudentQuizHeroBanner(
                     innerCardBg = innerCardBg,
                     innerCardBorder = innerCardBorder,
                     textTertiary = textTertiary,
+                    onClick = if (studentMode == StudentQuizPortalMode.UPCOMING_ONLY) onOpenActivePage else null,
                     modifier = Modifier.weight(1f),
                 )
                 ModernQuizStatCard(
@@ -942,6 +1241,7 @@ private fun StudentQuizHeroBanner(
                     innerCardBg = innerCardBg,
                     innerCardBorder = innerCardBorder,
                     textTertiary = textTertiary,
+                    onClick = if (studentMode != StudentQuizPortalMode.UPCOMING_ONLY && upcomingCount > 0) onOpenUpcomingPage else null,
                     modifier = Modifier.weight(1f),
                 )
                 ModernQuizStatCard(
@@ -1115,9 +1415,18 @@ private fun ModernQuizStatCard(
     innerCardBorder: Color,
     textTertiary: Color,
     modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
 ) {
+    val cardModifier = if (onClick != null) {
+        modifier
+            .height(60.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+    } else {
+        modifier.height(60.dp)
+    }
     Surface(
-        modifier = modifier.height(60.dp),
+        modifier = cardModifier,
         shape = RoundedCornerShape(14.dp),
         color = innerCardBg,
         border = BorderStroke(1.dp, innerCardBorder),
@@ -1163,6 +1472,8 @@ private fun EmptyQuizStateCard(
     textPrimary: Color,
     textSecondary: Color,
     textTertiary: Color,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
 ) {
     Box(
         modifier = Modifier
@@ -1185,7 +1496,7 @@ private fun EmptyQuizStateCard(
                 Icon(Icons.Rounded.FactCheck, contentDescription = null, tint = textTertiary, modifier = Modifier.size(24.dp))
             }
             Spacer(Modifier.height(12.dp))
-            Text(text = title, color = textPrimary, fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
+            Text(text = title, color = textPrimary, fontSize = 15.5.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Spacer(Modifier.height(4.dp))
             Text(
                 text = subtitle,
@@ -1194,6 +1505,21 @@ private fun EmptyQuizStateCard(
                 textAlign = TextAlign.Center,
                 lineHeight = 17.sp,
             )
+            if (!actionLabel.isNullOrBlank() && onAction != null) {
+                Spacer(Modifier.height(14.dp))
+                Button(
+                    onClick = onAction,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = StudentNeon,
+                        contentColor = Color.White,
+                    ),
+                ) {
+                    Icon(Icons.Rounded.CalendarMonth, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(actionLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
         }
     }
 }
