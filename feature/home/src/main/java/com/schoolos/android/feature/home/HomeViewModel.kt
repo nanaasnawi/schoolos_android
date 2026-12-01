@@ -608,12 +608,13 @@ class HomeViewModel @Inject constructor(
 
                 launch {
                     assignmentRepository.getAssignments(classId = "").onSuccess { assignments ->
+                        val releasedOnly = assignments.filterNot { it.isBlockedUnpublishedForStudent }
                         val scopedAssignments = if (studentEnrolledClass != null) {
-                            assignments.filter { a ->
+                            releasedOnly.filter { a ->
                                 com.schoolos.android.core.designsystem.matchesClassFilter(a.className, studentEnrolledClass) ||
                                 (a.className.isNullOrBlank() && com.schoolos.android.core.designsystem.matchesClassFilter(a.title, studentEnrolledClass))
                             }
-                        } else assignments
+                        } else releasedOnly
                         val activePendingCount = scopedAssignments.count { a ->
                             val isCompleted = a.status.equals("submitted", ignoreCase = true) || a.status.equals("graded", ignoreCase = true)
                             !isCompleted && !isAssignmentPastDue(a.dueAt)
@@ -939,10 +940,11 @@ class HomeViewModel @Inject constructor(
                 timber.log.Timber.w(err, "Failed to load child weekly activity")
             }
             assignmentRepository.getAssignments(classId = "").onSuccess { assignments ->
+                val releasedCount = assignments.count { !it.isBlockedUnpublishedForStudent }
                 _state.update { current ->
                     current.copy(
-                        parentAssignmentsCount = assignments.size.toString(),
-                        assignmentsCount = assignments.size.toString()
+                        parentAssignmentsCount = releasedCount.toString(),
+                        assignmentsCount = releasedCount.toString()
                     )
                 }
             }

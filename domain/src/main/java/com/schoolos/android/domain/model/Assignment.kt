@@ -74,9 +74,45 @@ data class Assignment(
         }
 
     val isScheduled: Boolean
-        get() = status.equals("draft", ignoreCase = true) || (!releaseAt.isNullOrBlank() && try {
-            java.time.Instant.parse(releaseAt).isAfter(java.time.Instant.now())
-        } catch (_: Exception) { false })
+        get() {
+            val st = status.trim().lowercase()
+            if (st == "draft" || st == "scheduled") {
+                val rel = parseTimestampInstant(releaseAt)
+                // Manual drafts without releaseAt OR scheduled release in the future
+                return rel == null || rel.isAfter(java.time.Instant.now())
+            }
+            val rel = parseTimestampInstant(releaseAt)
+            return rel != null && rel.isAfter(java.time.Instant.now())
+        }
+
+    val isBlockedUnpublishedForStudent: Boolean
+        get() {
+            val st = status.trim().lowercase()
+            return !isActive || st in setOf("draft", "scheduled", "archived", "cancelled") || isScheduled
+        }
+
+    private fun parseTimestampInstant(raw: String?): java.time.Instant? {
+        val text = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return try {
+            java.time.Instant.parse(text)
+        } catch (_: Exception) {
+            try {
+                java.time.ZonedDateTime.parse(text).toInstant()
+            } catch (_: Exception) {
+                try {
+                    java.time.OffsetDateTime.parse(text).toInstant()
+                } catch (_: Exception) {
+                    try {
+                        java.time.LocalDateTime.parse(text)
+                            .atZone(java.time.ZoneId.of("Asia/Jakarta"))
+                            .toInstant()
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+            }
+        }
+    }
 
     val isExpiredOrClosed: Boolean
         get() = isPastDue ||

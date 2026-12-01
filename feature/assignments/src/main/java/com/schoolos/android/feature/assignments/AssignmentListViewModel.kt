@@ -137,6 +137,9 @@ class AssignmentListViewModel @Inject constructor(
                 (a.className.isNullOrBlank() && com.schoolos.android.core.designsystem.matchesClassFilter(a.title, effectiveClass))
             }
         }
+        if (!isTeacher && !isPrincipal) {
+            filtered = filtered.filterNot { it.isBlockedUnpublishedForStudent }
+        }
 
         // 2. Subject filter from nav or teacher taught subjects scoping
         if (subjectFilter != null) {
@@ -247,7 +250,12 @@ class AssignmentListViewModel @Inject constructor(
 
         for (a in assignments) {
             if (a.isScheduled || a.status.equals("draft", ignoreCase = true)) {
-                scheduled.add(a)
+                if (isStaff) {
+                    scheduled.add(a)
+                }
+                continue
+            }
+            if (!isStaff && a.isBlockedUnpublishedForStudent) {
                 continue
             }
             if (isStaff) {

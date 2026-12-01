@@ -494,8 +494,48 @@ fun StudentAssignmentDetailContent(
         }
 
         // ── 5. QUESTIONS SECTION (PG / Essay) ────────────────────────────────
+        val isUnpublishedLocked = !isSubmitted && assignment.isBlockedUnpublishedForStudent
         val questions = assignment.questions
-        if (questions.isNotEmpty()) {
+        if (isUnpublishedLocked) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = NeonWarning.copy(alpha = 0.1f),
+                border = BorderStroke(1.dp, NeonWarning.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Schedule,
+                        contentDescription = null,
+                        tint = NeonWarning,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "Tugas Belum Diterbitkan",
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = NeonWarning
+                        )
+                        val releaseFormatted = formatPublishTimestamp(assignment.releaseAt)
+                        Text(
+                            text = if (!releaseFormatted.isNullOrBlank()) {
+                                "Tugas ini masih berstatus terjadwal dan baru dapat dikerjakan mulai $releaseFormatted."
+                            } else {
+                                "Tugas ini masih berstatus draft atau belum diterbitkan oleh guru."
+                            },
+                            fontSize = 12.sp,
+                            color = if (isDark) TextSecondary else Color(0xFF475569),
+                            lineHeight = 17.sp
+                        )
+                    }
+                }
+            }
+        } else if (questions.isNotEmpty()) {
             if (isSubmitted && submission != null) {
                 // REVIEW MODE: View all questions with submitted choices, essay text & scores
                 SubmittedQuestionsReviewSection(
@@ -527,7 +567,7 @@ fun StudentAssignmentDetailContent(
                 maxScore = assignment.maxScore,
                 childName = childName,
             )
-        } else {
+        } else if (!isUnpublishedLocked) {
             val totalQuestions = questions.size
             val answeredCount = questions.count { q ->
                 val qId = q.id ?: return@count false
@@ -543,11 +583,15 @@ fun StudentAssignmentDetailContent(
 
             val allowsFileSubmission = assignment.allowsFileSubmission
 
+            val canSubmitNow = !assignment.isBlockedUnpublishedForStudent &&
+                assignment.isActive &&
+                assignment.status.lowercase() !in listOf("closed", "archived", "draft", "scheduled", "cancelled")
+
             if (questions.isNotEmpty()) {
                 QuestionsSubmissionCard(
                     isParent = isParent,
                     isSubmitting = isSubmitting,
-                    isActive = assignment.isActive && assignment.status.lowercase() !in listOf("closed", "archived"),
+                    isActive = canSubmitNow,
                     totalQuestions = totalQuestions,
                     answeredCount = answeredCount,
                     allAnswered = allAnswered,
@@ -565,7 +609,7 @@ fun StudentAssignmentDetailContent(
                 SubmissionEditor(
                     isParent = isParent,
                     isSubmitting = isSubmitting,
-                    isActive = assignment.isActive && assignment.status.lowercase() !in listOf("closed", "archived"),
+                    isActive = canSubmitNow,
                     content = content,
                     onContentChange = onContentChange,
                     onSubmitClick = onSubmitClick,
@@ -593,10 +637,12 @@ private fun AssignmentStatusCard(
     isParent: Boolean,
     childName: String,
 ) {
-    val isClosed = !assignment.isActive || assignment.status.lowercase() in listOf("closed", "archived")
+    val isClosed = !assignment.isActive || assignment.status.lowercase() in listOf("closed", "archived", "cancelled")
+    val isScheduledDraft = assignment.isScheduled || assignment.status.lowercase() in listOf("draft", "scheduled")
     val (accentColor, statusLabel) = when {
         isGraded -> Pair(NeonSuccess, "Dinilai")
         isSubmitted -> Pair(NeonBlue, "Dikumpulkan")
+        isScheduledDraft -> Pair(NeonWarning, "Terjadwal")
         isClosed -> Pair(TextTertiary, "Ditutup")
         dueInfo?.label?.contains("Terlambat") == true -> Pair(NeonError, "Terlambat")
         dueInfo?.label?.contains("Hari ini") == true -> Pair(NeonWarning, "Hari Terakhir")
