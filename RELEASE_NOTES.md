@@ -1,6 +1,6 @@
 # 🚀 Catatan Rilis — Akselerasi-Edu Platform (v1.3.8 / Build 38)
 
-**Tanggal Rilis:** 30 November 2026  
+**Tanggal Rilis:** 1 Desember 2026 *(Rebuild)*  
 **Status Build:** Production Release Verified (`R8 Minified`, `Baseline Profiles`, `Signed`)  
 **Target Distribusi:** Google Play Console (AAB) & Instalasi Langsung (APK)
 
@@ -8,9 +8,9 @@
 
 ## 📦 Paket Rilis yang Tersedia (Build 38 / v1.3.8)
 * **Android App Bundle (AAB — Google Play):** [`android/app/build/outputs/bundle/release/app-release.aab`](file:///c:/Users/USER/Documents/Akselerasi-Edu/android/app/build/outputs/bundle/release/app-release.aab) *(25.23 MB, Signed with `schoolos-upload.jks`)*  
-  `SHA-256: 4CE5D1D6C7C4A69E9D8DB3C677E3CEF34E16578789D12A80C254C9825D4F040F`
+  `SHA-256: 441F9343B4A522EF5EA3C28F50487A9A5A2F7C263CD7DBA79872091C6344AEF4`
 * **Android APK Release (Instalasi Langsung):** [`android/app/build/outputs/apk/release/app-release.apk`](file:///c:/Users/USER/Documents/Akselerasi-Edu/android/app/build/outputs/apk/release/app-release.apk) *(28.40 MB, Signed with `schoolos-upload.jks`)*  
-  `SHA-256: D6E9C1E53F733AC1DC01B6809F0481C1CE3DBB3276ADE48E4818C55B19319C41`
+  `SHA-256: 1D981198AAAD413BA33EAEBEE6E600DE698F44E2EC3FFA273FBD692ED7F7EB2A`
 
 ---
 
@@ -21,6 +21,7 @@
 * **Pematangan Proteksi & Sinkronisasi Ujian CBT Serentak:**
   * **Aturan Berjenjang 3x Pelanggaran (`1/3 → 2/3 → 3/3 Auto-Submit & Kunci`):** Penghitung pelanggaran keluar layar/aplikasi disinkronkan dari server (`leaveViolationsCount`), menampilkan **Peringatan (`1/3`)**, **Peringatan Terakhir (`2/3`)**, dan langsung **mengumpulkan jawaban otomatis + mengunci sesi** pada pelanggaran ke-`3/3` hingga dibuka ulang pengawas.
   * **Sinkronisasi Penutupan Pengawas (*Paksa Selesai* & *Buka Ulang*):** Heartbeat CBT langsung membaca status server (`attempt_not_active`), sehingga sesi siswa otomatis tertutup rapi saat pengawas menutup ujian di panel proktor; proktor juga dapat melihat lencana `3/3 Keluar • TERKUNCI` dan menekan **Buka Ulang** (mereset penghitung aktif `0/3`).
+  * **Penguncian Tugas Terjadwal / Draft (`isBlockedUnpublishedForStudent`):** Tugas yang masih berstatus `draft`, `scheduled`, atau memiliki jadwal tayang (`release_at`) di masa depan kini disembunyikan dari daftar/statistik beranda siswa dan dikunci pada layar detail agar soal tidak tampil maupun terkirim sebelum waktu tayang.
   * **Penyembunyian Unggah Berkas Non-Upload:** Tugas daring bertipe Pilihan Ganda, Esai, atau Game Interaktif tidak lagi menampilkan kotak unggah foto/berkas opsional.
 
 ---
@@ -29,9 +30,9 @@
 
 ```text
 Pembaruan v1.3.8:
-• Pop-up ujian aktif langsung di Beranda siswa dan pemisahan halaman khusus Ujian Aktif Hari Ini vs Jadwal Mendatang agar siswa tidak bingung memilih ujian.
-• Peningkatan keamanan Ujian CBT: peringatan berjenjang 1/3 → 2/3 → 3/3 pengumpulan otomatis & penguncian sesi, serta sinkronisasi proktor real-time.
-• Tugas non-berkas tidak lagi menampilkan unggah lampiran foto/berkas.
+• Pop-up ujian aktif di Beranda & pemisahan halaman Ujian Aktif Hari Ini vs Jadwal Mendatang agar siswa tidak bingung memilih ujian.
+• Keamanan Ujian CBT: peringatan 1/3 → 2/3 → 3/3 pengumpulan otomatis & penguncian sesi, serta sinkronisasi proktor real-time.
+• Penguncian tugas berstatus Draft/Terjadwal sebelum waktu tayang, dan penyembunyian unggah berkas untuk tugas non-upload.
 ```
 
 ---
